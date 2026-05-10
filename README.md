@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# iraka-dev
+
+個人ポートフォリオサイト
+
+![CI](https://github.com/yuki546/iraka-dev/actions/workflows/ci.yml/badge.svg)
+
+## Tech Stack
+
+- **Framework:** Next.js (App Router)
+- **Language:** TypeScript
+- **Styling:** Tailwind CS v4
+- **UI Components:** shadcn/ui
+- **CMS:** microCMS
+- **Deploy:** Vercel
 
 ## Getting Started
 
-First, run the development server:
+`.env.local` をルートに作成し、以下を設定してください:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+MICROCMS_SERVICE_DOMAIN=your-service-domain
+MISCROCMS_API_KEY=your-api-key
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```bash
+pnpm install
+pnpm dev
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| コマンド          | 内容                 |
+| ----------------- | -------------------- |
+| `pnpm dev`        | 開発サーバー起動     |
+| `pnpm build`      | プロダクションビルド |
+| `pnpm lint`       | ESLint               |
+| `pnpm type-check` | 型チェック           |
+| `pnpm test`       | テスト (watch mode)  |
+| `pnpm test:run`   | テスト (1回実行)     |
