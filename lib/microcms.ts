@@ -39,9 +39,37 @@ export type Work = {
   category?: Category[];
   tech_stack?: string[];
   links?: Link[];
-  overview: string[];
+  overview: string;
   content: string;
 };
 
 // APIレスポンスにはid・日付が自動付与される
-export type WordArticle = Work & MicroCMSContentId & MicroCMSDate;
+export type WorkArticle = Work & MicroCMSContentId & MicroCMSDate;
+
+// Works一覧を取得
+export const getWorkList = async (queries?: MicroCMSQueries) => {
+  return await client
+    .getList<Work>({
+      endpoint: "work",
+      queries,
+    })
+    .catch(() => {
+      throw new Error("Works詳細の取得に失敗しました");
+    });
+};
+
+// Works詳細を取得
+export const getWorkDetail = async (
+  contentId: string,
+  queries?: MicroCMSQueries,
+) => {
+  return await client
+    .getListDetail<Work>({
+      endpoint: "work",
+      contentId,
+      queries,
+    })
+    .catch(() => {
+      throw new Error("Works詳細の取得に失敗しました");
+    });
+};
