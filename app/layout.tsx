@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { MobileNavProvider } from "@/components/providers/MobileNavContext";
+import Header from "@/components/Header";
+import Sidebar from "@/components/Sidebar";
+import Footer from "@/components/Footer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,7 +34,22 @@ export default function RootLayout({
       lang="ja"
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="bg-background overflow-hidden">
+        <MobileNavProvider>
+          <div className="grid h-screen max-h-screen grid-rows-[auto_1fr] overflow-hidden">
+            <Header />
+            <main className="grid h-full grid-rows-[1fr_auto] overflow-x-hidden overflow-y-auto scroll-smooth">
+              <div className="mx-auto grid h-full w-full gap-4 sm:max-w-5xl md:grid-cols-[1fr_auto]">
+                <div className="bg-card h-full w-full rounded-md shadow-md">
+                  <div className="p-7 px-4 sm:px-7">{children}</div>
+                </div>
+                <Sidebar />
+              </div>
+              <Footer />
+            </main>
+          </div>
+        </MobileNavProvider>
+      </body>
     </html>
   );
 }
