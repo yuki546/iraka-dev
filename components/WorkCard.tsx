@@ -56,7 +56,7 @@ export default function WorkCard({ post }: Props) {
         </div>
       </div>
       <div className="flex">
-        <div className="text-foreground/70 line-clamp-2 overflow-ellipsis">
+        <div className="text-foreground/70 line-clamp-2 text-ellipsis">
           {post.eyecatch?.url && (
             <figure className="group relative mx-auto w-fit py-1">
               <div className="relative overflow-clip rounded-md">
