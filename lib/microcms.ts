@@ -46,30 +46,28 @@ export type Work = {
 // APIレスポンスにはid・日付が自動付与される
 export type WorkArticle = Work & MicroCMSContentId & MicroCMSDate;
 
-// Works一覧を取得
+// Works一覧を取得（エラーは握りつぶさず、呼び出し側 or error.tsx に任せる）
 export const getWorkList = async (queries?: MicroCMSQueries) => {
-  return await client
-    .getList<Work>({
-      endpoint: "work",
-      queries,
-    })
-    .catch(() => {
-      throw new Error("Works詳細の取得に失敗しました");
-    });
+  return client.getList<Work>({
+    endpoint: "work",
+    queries,
+  });
 };
 
-// Works詳細を取得
+// Works詳細を取得（エラーは握りつぶさず、呼び出し側で判定する）
 export const getWorkDetail = async (
   contentId: string,
   queries?: MicroCMSQueries,
 ) => {
-  return await client
-    .getListDetail<Work>({
-      endpoint: "work",
-      contentId,
-      queries,
-    })
-    .catch(() => {
-      throw new Error("Works詳細の取得に失敗しました");
-    });
+  return client.getListDetail<Work>({
+    endpoint: "work",
+    contentId,
+    queries,
+  });
 };
+
+// microCMS SDK は status プロパティを持たず、404 を message 文字列に埋め込む。
+// （例: "fetch API response status: 404"）
+// SDK 内部仕様への依存をこの関数1つに閉じ込めておく。
+export const isMicroCMSNotFound = (e: unknown): boolean =>
+  e instanceof Error && e.message.includes("fetch API response status: 404");

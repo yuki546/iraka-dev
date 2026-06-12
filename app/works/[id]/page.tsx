@@ -1,6 +1,6 @@
 import { formatDate } from "@/lib/date";
 import { formatRichText } from "@/lib/markdown";
-import { getWorkDetail, getWorkList } from "@/lib/microcms";
+import { isMicroCMSNotFound, getWorkDetail, getWorkList } from "@/lib/microcms";
 import { Calendar, Layers, Tag } from "lucide-react";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -17,7 +17,12 @@ export default async function WorkDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const work = await getWorkDetail(id).catch(notFound);
+  const work = await getWorkDetail(id).catch((e) => {
+    // 存在しない記事 → 404ページ
+    if (isMicroCMSNotFound(e)) notFound();
+    // それ以外（サーバ障害・通信エラー）はそのまま投げて error.tsx に任せる
+    throw e;
+  });
   const content = formatRichText(work.content);
 
   return (
