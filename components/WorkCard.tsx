@@ -55,23 +55,21 @@ export default function WorkCard({ post }: Props) {
           </span>
         </div>
       </div>
-      <div className="flex">
-        <div className="text-foreground/70 line-clamp-2 text-ellipsis">
-          {post.eyecatch?.url && (
-            <figure className="group relative mx-auto w-fit py-1">
-              <div className="relative overflow-clip rounded-md">
-                <Image
-                  src={post.eyecatch.url}
-                  alt={post.eyecatch.alt || ""}
-                  width={post.eyecatch.width}
-                  height={post.eyecatch.height}
-                  className="rounded-md opacity-100"
-                />
-              </div>
-            </figure>
-          )}
-          <p>{post.overview}</p>
-        </div>
+      <div>
+        {post.eyecatch?.url && (
+          <figure className="relative mx-auto w-fit py-1">
+            <div className="relative overflow-clip rounded-md">
+              <Image
+                src={post.eyecatch.url}
+                alt={post.eyecatch.alt || ""}
+                width={post.eyecatch.width}
+                height={post.eyecatch.height}
+                className="rounded-md"
+              />
+            </div>
+          </figure>
+        )}
+        <p className="text-foreground/70 line-clamp-2">{post.overview}</p>
       </div>
     </Link>
   );
