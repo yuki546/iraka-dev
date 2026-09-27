@@ -2,9 +2,8 @@ import { NAV_ITEMS } from "@/lib/constants";
 import { X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { GitHubIcon } from "./icons/GitHubIcon";
-import { XIcon } from "./icons/XIcon";
 import { cn } from "@/lib/utils";
+import SocialLinks from "./SocialLinks";
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -50,24 +49,7 @@ export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
           </div>
 
           <div className="text-sm font-light tracking-wide">
-            <div className="flex items-center gap-2 pb-4">
-              <a
-                href="https://github.com/yuki546"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-primary text-muted-foreground transition-colors"
-              >
-                <GitHubIcon className="h-5 w-5" />
-              </a>
-              <a
-                href="https://x.com/iraka_dev"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-primary text-muted-foreground transition-colors"
-              >
-                <XIcon className="h-5 w-5" />
-              </a>
-            </div>
+            <SocialLinks />
 
             <div className="mb-2 font-medium">
               <p>Yuki</p>

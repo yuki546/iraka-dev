@@ -1,6 +1,5 @@
 import Image from "next/image";
-import { GitHubIcon } from "./icons/GitHubIcon";
-import { XIcon } from "./icons/XIcon";
+import SocialLinks from "./SocialLinks";
 
 export default function Sidebar() {
   return (
@@ -17,24 +16,7 @@ export default function Sidebar() {
         </div>
 
         <div className="text-sm font-light tracking-wide">
-          <div className="flex items-center gap-2 pb-4">
-            <a
-              href="https://github.com/yuki546"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-primary text-muted-foreground transition-colors"
-            >
-              <GitHubIcon className="h-5 w-5" />
-            </a>
-            <a
-              href="https://x.com/iraka_dev"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-primary text-muted-foreground transition-colors"
-            >
-              <XIcon className="h-5 w-5" />
-            </a>
-          </div>
+          <SocialLinks />
           <div className="mb-2 font-medium">
             <p>Yuki</p>
             <p>Markup Engineer</p>
