@@ -21,7 +21,7 @@ export default function AboutPage() {
         <ol className="border-border flex flex-col gap-6 border-l pl-6">
           <li className="relative">
             <span className="bg-primary absolute top-1 left-[-1.6rem] h-2.5 w-2.5 rounded-full" />
-            <p className="text-muted-foreground text-sm">2022.05 - 現在</p>
+            <p className="text-muted-foreground text-sm">2022.05 - 2026.08</p>
             <p className="font-bold">Web制作会社 / マークアップエンジニア</p>
             <p className="text-foreground/80 text-sm">
               WordPressを中心としたWebサイトの制作・運用・保守を担当。HTML/CSS/JavaScript/PHPによる実装やUI改善、サーバー設定・デプロイまで一貫して対応しました。また、Git
