@@ -54,11 +54,9 @@ export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
             <div className="mb-2 font-medium">
               <p>Yuki</p>
               <p>Markup Engineer</p>
-              <p>Kochi, Japan</p>
             </div>
             <p className="text-muted-foreground mb-6 text-sm">
-              Markup Engineer looking to start working with Next.js living in
-              Kochi.
+              Markup Engineer looking to start working with Next.js.
             </p>
           </div>
         </div>
