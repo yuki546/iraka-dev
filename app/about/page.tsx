@@ -12,7 +12,7 @@ export default function AboutPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold tracking-tight">Profile</h2>
         <p className="text-foreground/80">
-          はじめまして、Yukiと申します。高知県在住のマークアップエンジニアです。HTML/CSS/JavaScript/PHP/WordPressを用いたWeb制作に4年間携わり、デザインカンプからWebサイトを実装するスキルを培ってきました。現在はその経験を土台に、React/Next.jsを中心としたモダンなフロントエンド開発へのステップアップを目指して学習を進めています。
+          はじめまして、マークアップエンジニアのYukiと申します。HTML/CSS/JavaScript/PHP/WordPressを用いたWeb制作に4年間携わり、デザインカンプからWebサイトを実装するスキルを培ってきました。現在はその経験を土台に、React/Next.jsを中心としたモダンなフロントエンド開発へのステップアップを目指して学習を進めています。
         </p>
       </section>
 
