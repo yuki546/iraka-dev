@@ -99,15 +99,6 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold tracking-tight">
-          Why I&apos;m Moving to Frontend
-        </h2>
-        <p className="text-foreground/80">
-          レガシーな技術での「一回作って終わり」のサイト制作から抜け出して、モダンな開発環境で、UX・品質にこだわった“中身のある仕事”に深く関わりながら成長したいと考え、フロントエンドエンジニアへの転向を決意しました。長期的にはバックエンドも担い、フルスタックに働けるようになることを目標にしています。
-        </p>
-      </section>
     </div>
   );
 }
