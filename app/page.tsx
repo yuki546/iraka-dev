@@ -1,7 +1,7 @@
 export default function HomePage() {
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16">
-      <h1 className="text-2xl font-bold">iraka</h1>
-    </main>
+    <section className="pt-9 sm:pt-16">
+      <h1 className="font-extrabold text-3xl tracking-tight">iraka</h1>
+    </section>
   );
 }

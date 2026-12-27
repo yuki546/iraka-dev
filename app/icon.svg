@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -4 32 32">
+  <title>iraka</title>
+  <style>
+    .roof {
+      fill: #ec5022;
+    }
+    .bar {
+      stroke: #1d1d19;
+    }
+    @media (prefers-color-scheme: dark) {
+      .roof {
+        fill: #ff794c;
+      }
+      .bar {
+        stroke: #f5f2e9;
+      }
+    }
+  </style>
+  <path class="roof" d="M1 13C8 13 13 8 15 1C17 8 22 13 29 13L27 18H3Z" />
+  <path class="bar" d="M6 21H24" stroke-width="2" />
+</svg>
