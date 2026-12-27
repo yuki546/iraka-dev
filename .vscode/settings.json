@@ -1,5 +1,6 @@
 {
-  "editor.defaultFormatter": "biomejs.biome",
+  "prettier.enable": false,
+  "eslint.enable": false,
   "editor.formatOnSave": true,
   "editor.codeActionsOnSave": {
     "source.fixAll.biome": "explicit",
@@ -24,6 +25,12 @@
     "editor.defaultFormatter": "biomejs.biome"
   },
   "[css]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[yaml]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[markdown]": {
     "editor.defaultFormatter": "biomejs.biome"
   }
 }
