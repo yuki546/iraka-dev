@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Phrase } from "@/components/phrase";
@@ -16,7 +17,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/"
-        className={buttonVariants({ size: "lg", className: "mt-8" })}
+        className={cn(buttonVariants({ size: "lg", className: "mt-8" }))}
       >
         トップへ戻る
       </Link>

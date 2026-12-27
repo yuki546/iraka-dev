@@ -24,6 +24,11 @@
       "biome check --write --no-errors-on-unmatched"
     ]
   },
+  "overrides": {
+    "htmlparser2": {
+      "domutils": "4.1.2"
+    }
+  },
   "dependencies": {
     "@base-ui/react": "1.10.0",
     "budoux": "0.11.0",
