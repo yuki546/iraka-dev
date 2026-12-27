@@ -5,10 +5,13 @@ Closes #
 
 ## 変更の意図（What / Why）とやらなかったこと（Non-goals）
 
-- **変更の意図（What / Why）**:
-  -
-- **やらなかったこと（Non-goals）**:
-  -
+### 変更の意図（What / Why）
+
+-
+
+### やらなかったこと（Non-goals）
+
+-
 
 ## 変更ファイルの概要
 
@@ -23,6 +26,7 @@ Closes #
 ## 検証結果・テスト観点
 
 <!-- 実行したコマンドと結果、テストで確かめた仕様・エッジケース、未確認事項 -->
+- [ ] `npm run check`
 - [ ] `npm run type-check`
 - [ ] `npm run test:run`
 - [ ] `npm run build`
