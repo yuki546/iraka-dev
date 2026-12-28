@@ -145,5 +145,8 @@ describe("selectHomeClientWorks / formatHomeClientWorksSummary", () => {
       formatHomeClientWorksSummary(result.total, result.rows.length),
     ).toBeUndefined();
     expect(formatHomeClientWorksSummary(0, 0)).toBeUndefined();
+    expect(formatHomeClientWorksSummary(6, -1)).toBeUndefined();
+    expect(formatHomeClientWorksSummary(6, 7)).toBeUndefined();
+    expect(formatHomeClientWorksSummary(-1, 1)).toBeUndefined();
   });
 });

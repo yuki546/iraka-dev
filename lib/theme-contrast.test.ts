@@ -9,8 +9,9 @@ function extractCssVariables(css: string, selector: ":root" | ".dark") {
     throw new Error(`CSS block not found for ${selector}`);
   }
 
+  const withoutComments = blockMatch[1].replace(/\/\*[\s\S]*?\*\//g, "");
   const vars: Record<string, string> = {};
-  for (const match of blockMatch[1].matchAll(
+  for (const match of withoutComments.matchAll(
     /(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])/g,
   )) {
     vars[match[1]] = match[2].toLowerCase();
@@ -143,9 +144,9 @@ describe("globals.css 配色トークンの WCAG 2.2 AA コントラスト基準
     },
   );
 
-  it("8 桁の透過 HEX は不透明 6 桁トークンとして誤抽出されない", () => {
+  it("8 桁の透過 HEX とコメントアウト済みトークンは抽出されない", () => {
     const parsed = extractCssVariables(
-      ":root { --opaque: #1d1d19; --translucent: #1d1d1933; }",
+      ":root { --opaque: #1d1d19; --translucent: #1d1d1933; /* --commented: #24241f; */ }",
       ":root",
     );
     expect(parsed).toEqual({ "--opaque": "#1d1d19" });
