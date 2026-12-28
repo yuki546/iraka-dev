@@ -1,0 +1,178 @@
+[
+  {
+    "id": "sample-company-a",
+    "createdAt": "2026-01-10T00:00:00.000Z",
+    "updatedAt": "2026-01-10T00:00:00.000Z",
+    "publishedAt": "2026-01-10T00:00:00.000Z",
+    "revisedAt": "2026-01-10T00:00:00.000Z",
+    "name": "見本の会社A",
+    "kind": ["コーポレート"],
+    "note": "一覧検索と表組みを備えた架空のサンプル案件",
+    "cover": ["検索と表"],
+    "headline": "架空の見本データA：条件絞り込みと一覧表の構成例",
+    "summary": "架空の見本会社A向けに作成したサンプル事例です。条件による絞り込みと表形式の一覧表示を確認するためのダミーテキストを収録しています。",
+    "lead": "このページは開発・検証用に用意した架空の見本データです。実在の企業や案件とは一切関係ありません。",
+    "facts": [
+      {
+        "fieldId": "fact",
+        "label": "種別",
+        "value": "架空のコーポレートサイト（見本データ）"
+      },
+      {
+        "fieldId": "fact",
+        "label": "担当範囲",
+        "value": "見本レイアウト設計・ダミー画面実装"
+      },
+      {
+        "fieldId": "fact",
+        "label": "使用技術",
+        "value": "HTML / CSS / TypeScript（見本表記）"
+      }
+    ],
+    "links": [],
+    "body": [
+      {
+        "fieldId": "text",
+        "heading": "見本セクション1：概要",
+        "body": "<p>これは架空の見本会社Aに関するダミー本文です。<br>複数行の段落と<strong>強調テキスト</strong>の表示を確認します。</p><ul><li>架空の箇条書き項目1</li><li>架空の箇条書き項目2</li></ul>"
+      },
+      {
+        "fieldId": "demo",
+        "demo": ["検索デモ"]
+      },
+      {
+        "fieldId": "text",
+        "heading": "見本セクション2：確認手順",
+        "body": "<p>番号付きリストとインラインの<code>sampleParam</code>表記を検証するための架空テキストです。</p><ol><li>見本のステップ1を確認する</li><li>見本のステップ2を確認する</li></ol>"
+      }
+    ]
+  },
+  {
+    "id": "sample-company-b",
+    "name": "見本の会社B",
+    "kind": ["コーポレート"],
+    "note": "コード例を含む架空のサンプル案件",
+    "cover": ["サイトとコード"],
+    "headline": "架空の見本データB：テンプレート構成とコードブロックの表示例",
+    "summary": "架空の見本会社B向けに作成したサンプル事例です。リッチテキスト内のコードブロックや見出し構成を確認するためのダミーテキストです。",
+    "lead": "開発環境および自動テストで表示を確認するための架空案件Bです。すべての名称と文章は見本用のダミーです。",
+    "facts": [
+      {
+        "fieldId": "fact",
+        "label": "種別",
+        "value": "架空のコーポレートサイト（見本データ）"
+      },
+      {
+        "fieldId": "fact",
+        "label": "期間",
+        "value": "見本期間（2ヶ月想定）"
+      }
+    ],
+    "links": [],
+    "body": [
+      {
+        "fieldId": "text",
+        "heading": "見本セクション：コードブロックの確認",
+        "body": "<p>架空のサンプルコードを表示するテスト段落です。</p><div data-filename=\"sample.ts\"><pre><code class=\"language-typescript\">const sampleTitle = \"見本の会社B\";\nconsole.log(sampleTitle);</code></pre></div>"
+      }
+    ]
+  },
+  {
+    "id": "sample-service-c",
+    "name": "見本のサービスC",
+    "kind": ["サービス"],
+    "note": "サービス紹介の架空サンプル案件",
+    "cover": [],
+    "headline": "架空の見本データC：サービス紹介ページの構成例",
+    "summary": "架空の見本サービスCに関するサンプル説明文です。",
+    "lead": "サービス種別の絞り込みと詳細ページ描画を確認するための架空の見本データです。",
+    "facts": [
+      {
+        "fieldId": "fact",
+        "label": "種別",
+        "value": "架空のサービスサイト（見本データ）"
+      }
+    ],
+    "links": [],
+    "body": [
+      {
+        "fieldId": "text",
+        "heading": "見本セクション：ページ内リンクと相対リンク",
+        "body": "<p>一覧へ戻る<a href=\"/works\">内部リンクの見本</a>と、<a href=\"#main\">ページ内アンカーの見本</a>を含むダミー本文です。</p>"
+      }
+    ]
+  },
+  {
+    "id": "sample-personal-tool-d",
+    "name": "見本の個人開発ツールD",
+    "kind": ["個人開発"],
+    "note": "外部リンク付きの架空個人開発サンプル",
+    "cover": [],
+    "headline": "架空の見本データD：個人開発ツールの公開リンク表示例",
+    "summary": "架空の個人開発ツールDを紹介する見本データです。外部リンク配列の表示検証に使用します。",
+    "lead": "個人開発種別における外部リンク項目の検証用に作成した架空サンプルです。",
+    "facts": [
+      {
+        "fieldId": "fact",
+        "label": "種別",
+        "value": "架空の個人開発アプリ（見本データ）"
+      },
+      {
+        "fieldId": "fact",
+        "label": "使用技術",
+        "value": "Next.js / TypeScript（見本表記）"
+      }
+    ],
+    "links": [
+      {
+        "fieldId": "link",
+        "label": "見本リポジトリ",
+        "url": "https://example.com/sample-personal-tool-d/repo"
+      },
+      {
+        "fieldId": "link",
+        "label": "見本公開ページ",
+        "url": "https://example.com/sample-personal-tool-d/app"
+      }
+    ],
+    "body": [
+      {
+        "fieldId": "text",
+        "heading": "見本セクション：外部ドキュメント参照",
+        "body": "<p>仕様の見本は<a href=\"https://example.com/sample-personal-tool-d/docs\" target=\"_blank\" rel=\"noopener noreferrer\">架空の外部ドキュメント</a>を参照する想定のダミー文です。</p>"
+      }
+    ]
+  },
+  {
+    "id": "sample-event-e",
+    "name": "見本のイベントE",
+    "kind": ["イベント"],
+    "note": "一覧のみに表示する架空のイベント案件",
+    "cover": [],
+    "headline": "",
+    "summary": "",
+    "lead": "",
+    "facts": [],
+    "links": [],
+    "body": []
+  },
+  {
+    "id": "sample-company-f",
+    "name": "見本の会社F",
+    "kind": ["コーポレート"],
+    "note": "任意項目を省略した架空の一覧専用案件"
+  },
+  {
+    "id": "sample-service-g",
+    "name": "見本のサービスG",
+    "kind": ["サービス"],
+    "note": "任意項目が null の架空一覧専用案件",
+    "cover": null,
+    "headline": null,
+    "summary": null,
+    "lead": null,
+    "facts": null,
+    "links": null,
+    "body": null
+  }
+]
