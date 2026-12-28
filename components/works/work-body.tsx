@@ -1,9 +1,10 @@
 import "server-only";
 import type { ReactNode } from "react";
+import { Phrase } from "@/components/phrase";
 import { RichText } from "@/components/rich-text";
 import type { ContentBlock } from "@/lib/works";
 
-/** 実績詳細の本文ブロック一覧を描画する。demo ブロックは PR12 で実装するため PR8 では表示しない */
+/** 実績詳細の本文ブロック一覧を描画する。demo ブロックは検索デモの実装まで表示しない */
 export function WorkBody({ blocks }: { blocks: readonly ContentBlock[] }) {
   const seenKeys = new Map<string, number>();
   const sections: ReactNode[] = [];
@@ -16,7 +17,9 @@ export function WorkBody({ blocks }: { blocks: readonly ContentBlock[] }) {
         seenKeys.set(baseKey, occurrence);
         sections.push(
           <section key={`${baseKey}:${occurrence}`} className="min-w-0">
-            <h2 className="mb-2 font-bold text-lg">{block.heading}</h2>
+            <h2 className="mb-2 font-bold text-lg">
+              <Phrase>{block.heading}</Phrase>
+            </h2>
             <RichText html={block.body} />
           </section>,
         );

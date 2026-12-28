@@ -14,12 +14,18 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { WorkBody } from "@/components/works/work-body";
 import { site } from "@/lib/site";
-import { getWorkPage, getWorks } from "@/lib/works";
+import {
+  getWorkPage,
+  getWorks,
+  type WorkDetail as WorkDetailData,
+} from "@/lib/works";
 import { buildWorkMetadata } from "@/lib/works/metadata";
 import { buildWorkStaticParams } from "@/lib/works/static-params";
 
 // 完全な静的出力を必須にし、未知 id・一覧専用 id でもストリーミング 200 ではなく HTTP 404 を返す
 export const ensureStatic = "navigation";
+// 本文を Suspense の外で描画し、JavaScript が動かない環境でも読める HTML にする
+export const instant = false;
 
 export async function generateStaticParams() {
   return buildWorkStaticParams(await getWorks());
@@ -39,13 +45,19 @@ export async function generateMetadata({
   return buildWorkMetadata(work, site.description);
 }
 
-export default function WorkPage({ params }: PageProps<"/works/[id]">) {
+export default async function WorkPage({ params }: PageProps<"/works/[id]">) {
+  const { id } = await params;
+  const work = await getCachedWorkPage(id);
   return (
     <article className="mx-auto min-w-0 max-w-[860px] pt-4 sm:pt-6">
-      {/* 共通のパンくず枠を先に表示し、id に依存する本体を Suspense 境界内へ分離する */}
-      <Suspense fallback={<WorkBreadcrumb />}>
-        <WorkDetail params={params} />
-      </Suspense>
+      {work ? (
+        <WorkDetail work={work} />
+      ) : (
+        // 境界の外で notFound() を呼ぶと 404 の HTML がヘッダーごと空になるため、ここだけ囲む
+        <Suspense fallback={<WorkBreadcrumb />}>
+          <WorkNotFound />
+        </Suspense>
+      )}
     </article>
   );
 }
@@ -59,10 +71,11 @@ function createOccurrenceKeyTracker() {
   };
 }
 
-async function WorkDetail({
-  params,
-}: Pick<PageProps<"/works/[id]">, "params">) {
-  const work = await findWork(params);
+function WorkNotFound(): never {
+  notFound();
+}
+
+function WorkDetail({ work }: { work: WorkDetailData }) {
   const nextFactKey = createOccurrenceKeyTracker();
   const nextLinkKey = createOccurrenceKeyTracker();
 
@@ -83,7 +96,7 @@ async function WorkDetail({
           {work.facts.map(({ label, value }) => (
             <div
               key={nextFactKey(`${label}:${value}`)}
-              className="grid grid-cols-[5.5rem_minmax(0,1fr)] border-b py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)]"
+              className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 border-b py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)]"
             >
               <dt className="font-bold">{label}</dt>
               <dd className="min-w-0 text-muted-foreground">{value}</dd>
