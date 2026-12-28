@@ -23,4 +23,21 @@ describe("nextConfig", () => {
       ]),
     );
   });
+
+  it("旧サイトの URL 2 件から恒久リダイレクト（308）が設定されている", async () => {
+    expect(nextConfig.redirects).toBeTypeOf("function");
+    const redirectRules = await nextConfig.redirects?.();
+    expect(redirectRules).toEqual([
+      {
+        source: "/works/cjp6xrngho9c",
+        destination: "/works/this-site",
+        permanent: true,
+      },
+      {
+        source: "/works/nx3hmpg1-4",
+        destination: "/works/cesium-map-viewer",
+        permanent: true,
+      },
+    ]);
+  });
 });

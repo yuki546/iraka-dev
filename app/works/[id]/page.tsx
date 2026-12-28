@@ -1,0 +1,146 @@
+import { ArrowRight } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache, Suspense } from "react";
+import { ExternalLink } from "@/components/external-link";
+import { Phrase } from "@/components/phrase";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { buttonVariants } from "@/components/ui/button";
+import { WorkBody } from "@/components/works/work-body";
+import { site } from "@/lib/site";
+import { getWorkPage, getWorks } from "@/lib/works";
+import { buildWorkMetadata } from "@/lib/works/metadata";
+import { buildWorkStaticParams } from "@/lib/works/static-params";
+
+// 完全な静的出力を必須にし、未知 id・一覧専用 id でもストリーミング 200 ではなく HTTP 404 を返す
+export const ensureStatic = "navigation";
+
+export async function generateStaticParams() {
+  return buildWorkStaticParams(await getWorks());
+}
+
+const getCachedWorkPage = cache(getWorkPage);
+
+async function findWork(params: PageProps<"/works/[id]">["params"]) {
+  const { id } = await params;
+  return (await getCachedWorkPage(id)) ?? notFound();
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/works/[id]">): Promise<Metadata> {
+  const work = await findWork(params);
+  return buildWorkMetadata(work, site.description);
+}
+
+export default function WorkPage({ params }: PageProps<"/works/[id]">) {
+  return (
+    <article className="mx-auto min-w-0 max-w-[860px] pt-4 sm:pt-6">
+      {/* 共通のパンくず枠を先に表示し、id に依存する本体を Suspense 境界内へ分離する */}
+      <Suspense fallback={<WorkBreadcrumb />}>
+        <WorkDetail params={params} />
+      </Suspense>
+    </article>
+  );
+}
+
+function createOccurrenceKeyTracker() {
+  const counts = new Map<string, number>();
+  return (baseKey: string) => {
+    const next = (counts.get(baseKey) ?? 0) + 1;
+    counts.set(baseKey, next);
+    return `${baseKey}:${next}`;
+  };
+}
+
+async function WorkDetail({
+  params,
+}: Pick<PageProps<"/works/[id]">, "params">) {
+  const work = await findWork(params);
+  const nextFactKey = createOccurrenceKeyTracker();
+  const nextLinkKey = createOccurrenceKeyTracker();
+
+  return (
+    <>
+      <WorkBreadcrumb name={work.name} />
+
+      <p className="mt-6 font-semibold text-brand-ink text-sm sm:mt-9">
+        {work.name}
+      </p>
+      <h1 className="mt-2 mb-6 font-extrabold text-3xl tracking-tight">
+        <Phrase>{work.headline}</Phrase>
+      </h1>
+      {work.lead && <p className="mt-6 sm:mt-8">{work.lead}</p>}
+
+      {work.facts.length > 0 && (
+        <dl className="mt-8 border-t text-sm">
+          {work.facts.map(({ label, value }) => (
+            <div
+              key={nextFactKey(`${label}:${value}`)}
+              className="grid grid-cols-[5.5rem_minmax(0,1fr)] border-b py-2.5 sm:grid-cols-[8rem_minmax(0,1fr)]"
+            >
+              <dt className="font-bold">{label}</dt>
+              <dd className="min-w-0 text-muted-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {work.links.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-x-7">
+          {work.links.map(({ label, url }) => (
+            <li key={nextLinkKey(`${url}:${label}`)}>
+              <ExternalLink href={url}>{label}</ExternalLink>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <WorkBody blocks={work.body} />
+
+      <Link
+        href="/works"
+        className={buttonVariants({
+          variant: "link",
+          size: "text",
+          className: "mt-12",
+        })}
+      >
+        実績一覧に戻る
+        <ArrowRight
+          className="transition-transform group-hover/button:translate-x-1"
+          aria-hidden="true"
+        />
+      </Link>
+    </>
+  );
+}
+
+function WorkBreadcrumb({ name }: { name?: string }) {
+  return (
+    <Breadcrumb>
+      <BreadcrumbList>
+        <BreadcrumbItem>
+          <Link
+            href="/works"
+            className="inline-flex min-h-11 items-center font-semibold hover:text-brand-ink"
+          >
+            実績一覧
+          </Link>
+        </BreadcrumbItem>
+        {name && (
+          <>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem aria-current="page">{name}</BreadcrumbItem>
+          </>
+        )}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+}
