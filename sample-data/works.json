@@ -73,7 +73,7 @@
       {
         "fieldId": "text",
         "heading": "見本セクション：コードブロックの確認",
-        "body": "<p>架空のサンプルコードを表示するテスト段落です。</p><div data-filename=\"sample.ts\"><pre><code class=\"language-typescript\">const sampleTitle = \"見本の会社B\";\nconsole.log(sampleTitle);</code></pre></div>"
+        "body": "<p>架空のサンプルコードを表示するテスト段落です。</p><div data-filename=\"sample.ts\"><pre><code class=\"language-typescript\">const sampleTitle = \"見本の会社B\";\nconst sampleLongPreviewLineForHorizontalScrollVerification = \"https://example.com/sample-company-b/preview/horizontal-scroll-check-segment-01/segment-02/segment-03?mode=sample&amp;lang=ja\";\nconsole.log(sampleTitle, sampleLongPreviewLineForHorizontalScrollVerification);</code></pre></div>"
       }
     ]
   },

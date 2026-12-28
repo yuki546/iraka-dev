@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 
 const NAV_LINK_CLASS =
-  "inline-flex min-h-11 items-center font-semibold hover:text-brand-ink aria-[current]:text-brand-ink";
+  "inline-flex min-h-11 items-center font-semibold hover:text-brand-ink aria-[current]:text-brand-ink aria-[current]:underline aria-[current]:decoration-2 aria-[current]:underline-offset-6";
 
 function ActiveNavLink({
   href,

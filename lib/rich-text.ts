@@ -1,5 +1,10 @@
 import sanitizeHtml from "sanitize-html";
 
+declare const sanitizedHtmlBrand: unique symbol;
+
+/** `sanitizeRichText` による無害化を通過した HTML 文字列 */
+export type SanitizedHtml = string & { readonly [sanitizedHtmlBrand]: true };
+
 const INTERNAL_DUMMY_ORIGIN = "https://internal.invalid";
 const VISIBLE_CHARACTER_PATTERN =
   /[^\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cc}]/u;
@@ -66,10 +71,10 @@ function isAllowedRichTextHref(rawHref: string): boolean {
 }
 
 /** microCMS のリッチエディタ（richEditorV2）から届く HTML のうち、許可リストに合致する要素・属性だけを通す */
-export function sanitizeRichText(html: string): string {
+export function sanitizeRichText(html: string): SanitizedHtml {
   return sanitizeHtml(html, {
     allowedTags: ["p", "br", "strong", "a", "ul", "ol", "li", "code", "pre"],
-    allowedAttributes: { a: ["href"] },
+    allowedAttributes: { a: ["href"], pre: ["tabindex"] },
     allowedSchemes: ["https"],
     allowProtocolRelative: false,
     parseStyleAttributes: false,
@@ -80,8 +85,12 @@ export function sanitizeRichText(html: string): string {
           href && isAllowedRichTextHref(href) ? { href } : {};
         return { tagName, attribs: nextAttribs };
       },
+      pre: () => ({
+        tagName: "pre",
+        attribs: { tabindex: "0" },
+      }),
     },
-  });
+  }) as SanitizedHtml;
 }
 
 /** サニタイズ済み HTML に、タグや空白・不可視文字を除いた表示可能な文字が含まれるか判定する */

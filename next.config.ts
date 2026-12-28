@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { LEGACY_WORK_REDIRECTS } from "./lib/works/redirects";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -22,6 +23,12 @@ const nextConfig: NextConfig = {
       ],
     },
   ],
+  redirects: async () =>
+    LEGACY_WORK_REDIRECTS.map(({ sourceId, destinationId }) => ({
+      source: `/works/${sourceId}`,
+      destination: `/works/${destinationId}`,
+      permanent: true,
+    })),
 };
 
 export default nextConfig;

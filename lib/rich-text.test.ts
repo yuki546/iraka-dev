@@ -1,17 +1,34 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   hasVisibleRichText,
   hasVisibleText,
   isValidHttpsUrl,
+  type SanitizedHtml,
   sanitizeRichText,
 } from "@/lib/rich-text";
 
 describe("sanitizeRichText", () => {
-  it("許可されたタグと属性はそのまま保持する", () => {
+  it("許可されたタグと属性は保持し、pre にはキーボード操作用の tabindex=0 を付与する", () => {
     const html =
       '<p><strong>見本の強調</strong>と<code>inlineCode</code>と<a href="https://example.com">外部リンク</a></p><ul><li>箇条書き1</li></ul><ol><li>番号付き1</li></ol><pre><code>const a = 1;</code></pre>';
+    const expected =
+      '<p><strong>見本の強調</strong>と<code>inlineCode</code>と<a href="https://example.com">外部リンク</a></p><ul><li>箇条書き1</li></ul><ol><li>番号付き1</li></ol><pre tabindex="0"><code>const a = 1;</code></pre>';
 
-    expect(sanitizeRichText(html)).toBe(html);
+    expect(sanitizeRichText(html)).toBe(expected);
+    expectTypeOf(sanitizeRichText(html)).toEqualTypeOf<SanitizedHtml>();
+    expectTypeOf<SanitizedHtml>().toExtend<string>();
+    expectTypeOf<string>().not.toExtend<SanitizedHtml>();
+  });
+
+  it("pre に指定された任意の tabindex やイベント属性は無視して tabindex=0 に固定する", () => {
+    expect(
+      sanitizeRichText(
+        '<pre tabindex="5" onclick="alert(1)" class="custom"><code>line</code></pre>',
+      ),
+    ).toBe('<pre tabindex="0"><code>line</code></pre>');
+    expect(sanitizeRichText('<pre tabindex="-1"><code>line</code></pre>')).toBe(
+      '<pre tabindex="0"><code>line</code></pre>',
+    );
   });
 
   it("microCMS richEditorV2 公式の出力例（別タブリンク・ファイル名と言語つきコードブロック・段落内改行）を安全に整形する", () => {
@@ -24,7 +41,7 @@ describe("sanitizeRichText", () => {
     const codeBlockWithMeta =
       '<div data-filename="example.ts"><pre><code class="language-typescript">const tag = "&lt;script&gt;";\n  console.log(tag);</code></pre></div>';
     expect(sanitizeRichText(codeBlockWithMeta)).toBe(
-      '<pre><code>const tag = "&lt;script&gt;";\n  console.log(tag);</code></pre>',
+      '<pre tabindex="0"><code>const tag = "&lt;script&gt;";\n  console.log(tag);</code></pre>',
     );
 
     const paragraphWithBreak =
