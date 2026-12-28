@@ -14,6 +14,20 @@
   --input: #88857c;
   --brand: #ec5022; /* 面や装飾専用の朱（文字には使わない） */
   --brand-ink: #ac3413; /* 文字・フォーカス表示用の朱（4.5:1 以上を確保） */
+
+  /* 図と方眼ドットの配色 */
+  --dot: #c9c6ba;
+  --cover-dot: #afa693;
+  --cover-1: #f6e0cf;
+  --cover-2: #e3e8dd;
+  --art-line: #24241f;
+  --art-paper: #fffdf6;
+  --art-orange: #ff6836;
+  --art-sky: #ff7646;
+  --art-side: #d6d2c5;
+  --art-code: #302f2b;
+  --art-stripe: #acaa9f;
+  --art-shadow: #24241f;
 }
 
 .dark {
@@ -27,6 +41,19 @@
   --input: #85867b;
   --brand: #ff794c;
   --brand-ink: #ff916c;
+
+  --dot: #55564d;
+  --cover-dot: #786b57;
+  --cover-1: #392a22;
+  --cover-2: #28312a;
+  --art-line: #f0eddf;
+  --art-paper: #353733;
+  --art-orange: #ff7742;
+  --art-sky: #f76c3b;
+  --art-side: #535349;
+  --art-code: #161714;
+  --art-stripe: #737469;
+  --art-shadow: #070806;
 }
 
 @theme inline {
@@ -43,6 +70,8 @@
   --color-ring: var(--brand-ink);
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
+  --color-cover-1: var(--cover-1);
+  --color-cover-2: var(--cover-2);
 
   --font-sans:
     var(--font-noto-sans-jp), "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
@@ -74,6 +103,16 @@
 @utility page-width {
   width: min(89%, 1140px);
   margin-inline: auto;
+}
+
+@utility bg-dots-hero {
+  background:
+    radial-gradient(var(--dot) 1px, transparent 1.2px) center / 17px 17px;
+}
+
+@utility bg-dots-cover {
+  background:
+    radial-gradient(var(--cover-dot) 0.8px, transparent 1px) center / 14px 14px;
 }
 
 @layer base {

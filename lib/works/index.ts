@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import sampleWorks from "@/sample-data/works.json";
 import {
   type ContentBlock,
@@ -12,10 +13,10 @@ import {
   type WorkLink,
 } from "./schema";
 
-/** 検証済みの実績一覧を取得する */
-export async function getWorks(): Promise<Work[]> {
+/** 検証済みの実績一覧を取得する（同一描画内では結果を共有する） */
+export const getWorks = cache(async (): Promise<Work[]> => {
   return parseWorks(sampleWorks);
-}
+});
 
 /** 個別詳細ページの対象となる実績（headline あり）を id で 1 件取得する */
 export async function getWorkPage(id: string): Promise<WorkDetail | undefined> {
