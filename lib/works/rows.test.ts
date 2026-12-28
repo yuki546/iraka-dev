@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   countWorksByKind,
   filterWorksByKind,
+  formatHomeClientWorksSummary,
+  selectHomeClientWorks,
   toWorkRow,
 } from "@/lib/works/rows";
 import { parseWorks } from "@/lib/works/schema";
@@ -93,5 +95,58 @@ describe("filterWorksByKind / countWorksByKind", () => {
       イベント: 0,
       個人開発: 0,
     });
+  });
+});
+
+describe("selectHomeClientWorks / formatHomeClientWorksSummary", () => {
+  it("見本データ（担当サイト6件・個人開発1件）から元の連番を保持して6件を抽出する", () => {
+    const works = parseWorks(sampleWorks);
+    const result = selectHomeClientWorks(works);
+
+    expect(result.total).toBe(6);
+    expect(result.rows.map((row) => row.number)).toEqual([1, 2, 3, 5, 6, 7]);
+    expect(result.rows.every((row) => row.kind !== "個人開発")).toBe(true);
+    expect(formatHomeClientWorksSummary(result.total, result.rows.length)).toBe(
+      "掲載している6件を紹介します。",
+    );
+  });
+
+  it("担当サイトが 7 件以上のときは先頭 6 件に絞り、総件数と表示件数の文言を返す", () => {
+    const works = parseWorks([
+      { id: "sample-1", name: "見本1", kind: ["コーポレート"] },
+      { id: "sample-personal", name: "見本個人", kind: ["個人開発"] },
+      { id: "sample-2", name: "見本2", kind: ["サービス"] },
+      { id: "sample-3", name: "見本3", kind: ["イベント"] },
+      { id: "sample-4", name: "見本4", kind: ["コーポレート"] },
+      { id: "sample-5", name: "見本5", kind: ["サービス"] },
+      { id: "sample-6", name: "見本6", kind: ["コーポレート"] },
+      { id: "sample-7", name: "見本7", kind: ["イベント"] },
+    ]);
+
+    const result = selectHomeClientWorks(works);
+
+    expect(result.total).toBe(7);
+    expect(result.rows).toHaveLength(6);
+    expect(result.rows.map((row) => row.number)).toEqual([1, 3, 4, 5, 6, 7]);
+    expect(formatHomeClientWorksSummary(result.total, result.rows.length)).toBe(
+      "掲載している7件のうち、6件を紹介します。",
+    );
+  });
+
+  it("担当サイトが 0 件のときは空配列を返し、案内文は undefined になる", () => {
+    const works = parseWorks([
+      { id: "sample-only-personal", name: "見本個人", kind: ["個人開発"] },
+    ]);
+
+    const result = selectHomeClientWorks(works);
+
+    expect(result).toEqual({ total: 0, rows: [] });
+    expect(
+      formatHomeClientWorksSummary(result.total, result.rows.length),
+    ).toBeUndefined();
+    expect(formatHomeClientWorksSummary(0, 0)).toBeUndefined();
+    expect(formatHomeClientWorksSummary(6, -1)).toBeUndefined();
+    expect(formatHomeClientWorksSummary(6, 7)).toBeUndefined();
+    expect(formatHomeClientWorksSummary(-1, 1)).toBeUndefined();
   });
 });

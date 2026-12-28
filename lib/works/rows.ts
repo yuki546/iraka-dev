@@ -45,3 +45,43 @@ export function countWorksByKind(
   }
   return counts;
 }
+
+export interface HomeClientWorksSelection {
+  readonly total: number;
+  readonly rows: WorkRow[];
+}
+
+const HOME_CLIENT_WORKS_LIMIT = 6;
+
+/** トップページの「担当したサイト」用に、元の連番を保持したまま個人開発を除いて先頭 6 件を抽出する */
+export function selectHomeClientWorks(
+  works: readonly Work[],
+): HomeClientWorksSelection {
+  const clientRows = works
+    .map(toWorkRow)
+    .filter((row) => row.kind !== "個人開発");
+  return {
+    total: clientRows.length,
+    rows: clientRows.slice(0, HOME_CLIENT_WORKS_LIMIT),
+  };
+}
+
+/** トップページの「担当したサイト」の件数案内文を組み立てる（0 件や不正値時は undefined） */
+export function formatHomeClientWorksSummary(
+  total: number,
+  shown: number,
+): string | undefined {
+  if (
+    !Number.isInteger(total) ||
+    !Number.isInteger(shown) ||
+    total <= 0 ||
+    shown <= 0 ||
+    shown > total
+  ) {
+    return undefined;
+  }
+  if (total > shown) {
+    return `掲載している${total}件のうち、${shown}件を紹介します。`;
+  }
+  return `掲載している${total}件を紹介します。`;
+}
