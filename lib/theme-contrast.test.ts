@@ -11,11 +11,19 @@ function extractCssVariables(css: string, selector: ":root" | ".dark") {
 
   const vars: Record<string, string> = {};
   for (const match of blockMatch[1].matchAll(
-    /(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})/g,
+    /(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})(?![0-9a-fA-F])/g,
   )) {
     vars[match[1]] = match[2].toLowerCase();
   }
   return vars;
+}
+
+function requireToken(tokens: Record<string, string>, name: string): string {
+  const value = tokens[name];
+  if (!value) {
+    throw new Error(`Opaque 6-digit hex token not found: ${name}`);
+  }
+  return value;
 }
 
 function relativeLuminance(hex: string): number {
@@ -100,8 +108,46 @@ describe("globals.css 配色トークンの WCAG 2.2 AA コントラスト基準
     "%s テーマでプライマリボタン hover 時（brand-ink 背景 × background 文字）が 4.5:1 以上を満たす",
     (_themeName, tokens) => {
       expect(
-        contrastRatio(tokens["--background"], tokens["--brand-ink"]),
+        contrastRatio(
+          requireToken(tokens, "--background"),
+          requireToken(tokens, "--brand-ink"),
+        ),
       ).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it.each([
+    ["light", light],
+    ["dark", dark],
+  ] as const)(
+    "%s テーマで事例図背景（--cover-1 / --cover-2）上の文字（--foreground）が 4.5:1 以上、図の線（--art-line）が各背景に対して 3:1 以上を満たす",
+    (_themeName, tokens) => {
+      const coverSurfaces = [
+        requireToken(tokens, "--cover-1"),
+        requireToken(tokens, "--cover-2"),
+      ];
+      const foreground = requireToken(tokens, "--foreground");
+      for (const surface of coverSurfaces) {
+        expect(contrastRatio(foreground, surface)).toBeGreaterThanOrEqual(4.5);
+      }
+
+      const artLine = requireToken(tokens, "--art-line");
+      const artSurfaces = [
+        requireToken(tokens, "--background"),
+        requireToken(tokens, "--art-paper"),
+        ...coverSurfaces,
+      ];
+      for (const surface of artSurfaces) {
+        expect(contrastRatio(artLine, surface)).toBeGreaterThanOrEqual(3);
+      }
+    },
+  );
+
+  it("8 桁の透過 HEX は不透明 6 桁トークンとして誤抽出されない", () => {
+    const parsed = extractCssVariables(
+      ":root { --opaque: #1d1d19; --translucent: #1d1d1933; }",
+      ":root",
+    );
+    expect(parsed).toEqual({ "--opaque": "#1d1d19" });
+  });
 });
