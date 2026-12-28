@@ -7,6 +7,7 @@ import {
   selectFeaturedWorks,
   workSchema,
 } from "@/lib/works/schema";
+import { PLACEHOLDER_WORK_ID } from "@/lib/works/static-params";
 import sampleWorks from "@/sample-data/works.json";
 
 function createMinimalRawWork(overrides: Record<string, unknown> = {}) {
@@ -165,6 +166,40 @@ describe("workSchema / parseWork", () => {
     ).toBe(false);
     expect(
       workSchema.safeParse(createMinimalRawWork({ id: "\u200b" })).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ["半角英数字・ハイフン・アンダースコア", "sample-work_01"],
+    ["英数字のみ", "sample123abc"],
+  ])("id に許可された文字種（%s）を受け付ける", (_, validId) => {
+    expect(
+      workSchema.safeParse(createMinimalRawWork({ id: validId })).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ["旧 URL 転送元 1", "cjp6xrngho9c"],
+    ["旧 URL 転送元 1（大文字）", "CJP6XRNGHO9C"],
+    ["旧 URL 転送元 2", "nx3hmpg1-4"],
+    ["旧 URL 転送元 2（大文字混在）", "Nx3hMpg1-4"],
+  ])("旧 URL 転送元と衝突する予約 id（%s）は拒否する", (_, reservedId) => {
+    expect(
+      workSchema.safeParse(createMinimalRawWork({ id: reservedId })).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ["スラッシュを含む", "a/b"],
+    ["クエリ記号を含む", "a?b=1"],
+    ["ハッシュを含む", "a#top"],
+    ["途中に空白を含む", "a b"],
+    ["ドットを含む", "a.b"],
+    ["パーセントを含む", "a%20b"],
+    ["日本語を含む", "見本id"],
+  ])("URL に安全に使えない id（%s）は拒否する", (_, invalidId) => {
+    expect(
+      workSchema.safeParse(createMinimalRawWork({ id: invalidId })).success,
     ).toBe(false);
   });
 
@@ -393,6 +428,26 @@ describe("findWorkDetail / selectFeaturedWorks", () => {
       "詳細見出しありの見本",
     );
     expect(findWorkDetail(works, "unknown-id")).toBeUndefined();
+  });
+
+  it("仮 id と同じ id を持つ実データがあっても headline の有無に応じて一貫して検索できる", () => {
+    const withHeadline = parseWorks([
+      createMinimalRawWork({
+        id: PLACEHOLDER_WORK_ID,
+        headline: "仮 id と同名の実データ見出し",
+      }),
+    ]);
+    expect(findWorkDetail(withHeadline, PLACEHOLDER_WORK_ID)?.headline).toBe(
+      "仮 id と同名の実データ見出し",
+    );
+
+    const listOnly = parseWorks([
+      createMinimalRawWork({
+        id: PLACEHOLDER_WORK_ID,
+        headline: "",
+      }),
+    ]);
+    expect(findWorkDetail(listOnly, PLACEHOLDER_WORK_ID)).toBeUndefined();
   });
 });
 

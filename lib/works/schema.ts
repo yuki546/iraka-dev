@@ -13,6 +13,7 @@ import {
   workDemos,
   workKinds,
 } from "./options";
+import { isLegacyWorkRedirectId } from "./redirects";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -46,10 +47,20 @@ function replaceNonPersonalLinks(raw: unknown): unknown {
   return raw;
 }
 
+const WORK_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
+
 const requiredText = z
   .string()
   .trim()
   .refine(hasVisibleText, { message: "必須項目が空です" });
+
+const workIdSchema = requiredText
+  .regex(WORK_ID_PATTERN, {
+    message: "id は半角英数字・ハイフン・アンダースコアのみ使用できます",
+  })
+  .refine((id) => !isLegacyWorkRedirectId(id), {
+    message: "旧 URL の転送元として予約されている id は使用できません",
+  });
 
 const optionalText = z.preprocess(
   (value) => (isEmptyOptionalInput(value) ? undefined : value),
@@ -120,7 +131,7 @@ export const contentBlockSchema = z.discriminatedUnion("fieldId", [
 ]);
 
 const workObjectSchema = z.object({
-  id: requiredText,
+  id: workIdSchema,
   name: requiredText,
   kind: kindSchema,
   note: optionalText,
