@@ -23,10 +23,10 @@ export default function AboutPage() {
           {career.map(({ period, title, detail }) => (
             <div
               key={period}
-              className="grid gap-1 sm:grid-cols-[210px_minmax(0,1fr)] sm:gap-6 lg:grid-cols-[240px_minmax(0,1fr)]"
+              className="grid gap-1 sm:grid-cols-[210px_minmax(0,1fr)] sm:gap-6 lg:grid-cols-[268px_minmax(0,1fr)]"
             >
               <dt className="font-semibold text-muted-foreground text-sm sm:text-md">
-                {period}
+                <Phrase>{period}</Phrase>
               </dt>
               <dd className="min-w-0">
                 <h3 className="font-bold text-lg">
