@@ -7,7 +7,7 @@ import { site } from "@/lib/site";
 
 export function SiteHeader() {
   return (
-    <header className="page-width flex min-h-18 items-center justify-between gap-2 sm:min-h-22">
+    <header className="page-width flex min-h-18 items-center justify-between gap-0 min-[360px]:gap-2 sm:min-h-22">
       <Link
         href="/"
         aria-label="iraka トップ"

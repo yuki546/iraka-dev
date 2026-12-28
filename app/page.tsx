@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { CaseCard } from "@/components/home/case-card";
@@ -33,7 +34,7 @@ export default async function HomePage() {
       <section className="grid items-center gap-y-5 pt-10 md:grid-cols-2 md:pt-12 lg:min-h-[570px] lg:grid-cols-[48%_52%] lg:pt-9 lg:pb-4">
         <div className="min-w-0">
           <Signature />
-          <h1 className="my-4 -ml-[0.045em] font-black text-[clamp(2.25rem,10.5vw,3.5rem)] leading-[1.28] tracking-[-0.045em] md:my-5 md:text-[clamp(2.375rem,4.9vw,3.5rem)] lg:text-[clamp(2.75rem,5.25vw,4.3rem)]">
+          <h1 className="my-4 -ml-[0.045em] font-black text-[min(13vw,clamp(2.25rem,10.5vw,3.5rem))] leading-[1.28] tracking-[-0.045em] md:my-5 md:text-[clamp(2.375rem,4.9vw,3.5rem)] lg:text-[min(80px,clamp(2.75rem,5.25vw,4.3rem))]">
             デザインを、
             <br />
             動くサイトに<span className="text-brand">。</span>
@@ -45,10 +46,12 @@ export default async function HomePage() {
           </p>
           <Link
             href="/works"
-            className={buttonVariants({
-              size: "lg",
-              className: "mt-6 lg:mt-8",
-            })}
+            className={cn(
+              buttonVariants({
+                size: "lg",
+                className: "mt-6 lg:mt-8",
+              }),
+            )}
           >
             実績を見る
             <ArrowRight
