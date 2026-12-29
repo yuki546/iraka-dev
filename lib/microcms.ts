@@ -5,14 +5,14 @@ import {
   resolveMicroCmsCredentials,
 } from "@/lib/content-source";
 
-/** 全件取得（複数ページ取得を含む fetch 群）で共有するタイムアウト基準時間 */
+/** 全件取得全体（複数ページ取得の合計）のタイムアウト上限 */
 const MICROCMS_FETCH_TIMEOUT_MS = 10_000;
 
 /**
  * microCMS の指定エンドポイントから公開済みコンテンツを全件取得する。
  * - 認証情報の検証とクライアント生成は呼び出し時に遅延実行し、見本データ時のビルドに影響させない
- * - ビルド時の fetch キャッシュ持ち越しを防ぐため cache: "no-store" を明示し、全件取得共通の AbortSignal.timeout を渡す
- *   （SDK の 100 件超ページ送り時の待機自体は中断しないが、次の fetch 開始時に期限超過として中断する）
+ * - ビルド時の fetch キャッシュ持ち越しを防ぐため cache: "no-store" を明示し、全件取得合計の AbortSignal.timeout を共有する
+ * - getList({ limit: 100, offset }) で順に取得し、本文と同じ応答内の totalCount と取得件数の一致を確認する
  * - 並び順（orders）は指定せず、microCMS 管理画面の並び順に従う
  */
 export async function fetchAllFromMicroCms(

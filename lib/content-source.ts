@@ -17,19 +17,16 @@ export interface MicroCmsCredentials {
 }
 
 export interface MicroCmsListClient {
-  readonly getAllContents: (args: {
-    endpoint: string;
-    customRequestInit?: Omit<RequestInit, "method" | "headers" | "body">;
-  }) => Promise<unknown>;
   readonly getList: (args: {
     endpoint: string;
-    queries?: { limit?: number };
+    queries?: { limit?: number; offset?: number };
     customRequestInit?: Omit<RequestInit, "method" | "headers" | "body">;
   }) => Promise<unknown>;
 }
 
 const SERVICE_DOMAIN_PATTERN = /^[a-z0-9-]+$/i;
 const SAFE_API_KEY_PATTERN = /^[\x21-\x7e]+$/;
+const MICROCMS_PAGE_LIMIT = 100;
 
 /** 環境変数の設定不備や本番ガード違反を表すエラー（メッセージに秘密値を含めない） */
 export class ContentSourceConfigError extends Error {
@@ -166,11 +163,37 @@ export function toSafeFetchError(error: unknown): Error {
   return new SafeFetchError(summarizeFetchError(error));
 }
 
+function parseListPage(response: unknown): {
+  readonly contents: unknown[];
+  readonly totalCount: number;
+} {
+  if (
+    typeof response !== "object" ||
+    response === null ||
+    Array.isArray(response)
+  ) {
+    throw new SafeFetchError("microCMS API の応答形式が不正です");
+  }
+  const record = response as Record<string, unknown>;
+  if (
+    !Array.isArray(record.contents) ||
+    typeof record.totalCount !== "number" ||
+    !Number.isInteger(record.totalCount) ||
+    record.totalCount < 0
+  ) {
+    throw new SafeFetchError("microCMS API の応答形式が不正です");
+  }
+  return {
+    contents: record.contents,
+    totalCount: record.totalCount,
+  };
+}
+
 /**
- * microCMS クライアントから全件取得し、不正応答・部分欠損・秘密情報を含む例外を安全に遮断する。
- * - getAllContents は totalCount 欠落や部分返却でもそのまま配列を返すため、
- *   同じタイムアウト信号で getList(limit=0) の totalCount と取得件数の一致を確認する
- * - SDK 例外は秘密情報を含まない SafeFetchError へ変換して再送出する
+ * microCMS の一覧 API（getList）を 100 件単位で順に呼び出し、全件を安全に取得する。
+ * - 100 件以下は 1 回のリクエストで完結し、本文と同じ応答内の totalCount と取得件数を照合する
+ * - 応答形式の不正と、取得件数が totalCount と一致しない部分欠損・不整合を区別して SafeFetchError で失敗させる
+ * - 全ページで cache: "no-store" と共有の AbortSignal.timeout を使用し、SDK 例外は秘密情報を除いて再送出する
  */
 export async function fetchAllContentsSafely(
   client: MicroCmsListClient,
@@ -182,44 +205,39 @@ export async function fetchAllContentsSafely(
     signal: AbortSignal.timeout(timeoutMs),
   };
 
-  let rawContents: unknown;
-  try {
-    rawContents = await client.getAllContents({
-      endpoint,
-      customRequestInit,
-    });
-  } catch (error) {
-    throw toSafeFetchError(error);
+  const collected: unknown[] = [];
+  let expectedTotalCount: number | undefined;
+  let offset = 0;
+
+  while (true) {
+    let rawPage: unknown;
+    try {
+      rawPage = await client.getList({
+        endpoint,
+        queries: { limit: MICROCMS_PAGE_LIMIT, offset },
+        customRequestInit,
+      });
+    } catch (error) {
+      throw toSafeFetchError(error);
+    }
+
+    const { contents, totalCount } = parseListPage(rawPage);
+    if (expectedTotalCount === undefined) {
+      expectedTotalCount = totalCount;
+    } else if (totalCount !== expectedTotalCount) {
+      throw new SafeFetchError("取得件数が totalCount と一致しません");
+    }
+
+    collected.push(...contents);
+
+    if (collected.length === expectedTotalCount) {
+      return collected;
+    }
+
+    if (collected.length > expectedTotalCount || contents.length === 0) {
+      throw new SafeFetchError("取得件数が totalCount と一致しません");
+    }
+
+    offset += contents.length;
   }
-
-  if (!Array.isArray(rawContents)) {
-    throw new SafeFetchError("microCMS API の応答形式が不正です");
-  }
-
-  let meta: unknown;
-  try {
-    meta = await client.getList({
-      endpoint,
-      queries: { limit: 0 },
-      customRequestInit,
-    });
-  } catch (error) {
-    throw toSafeFetchError(error);
-  }
-
-  const totalCount =
-    typeof meta === "object" && meta !== null && !Array.isArray(meta)
-      ? (meta as Record<string, unknown>).totalCount
-      : undefined;
-
-  if (
-    typeof totalCount !== "number" ||
-    !Number.isInteger(totalCount) ||
-    totalCount < 0 ||
-    rawContents.length !== totalCount
-  ) {
-    throw new SafeFetchError("microCMS API の応答形式が不正です");
-  }
-
-  return rawContents;
 }

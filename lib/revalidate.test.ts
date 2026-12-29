@@ -162,9 +162,9 @@ describe("handleRevalidateRequest", () => {
     expect(JSON.stringify(logError.mock.calls)).not.toContain("secret-domain");
   });
 
-  it("事前検証（parseWorks）に失敗したときは 422 を返し再検証を実行せず、未検証の不正 ID（] を含む値・重複含む）や許可外 type をログへ出さない", async () => {
+  it("事前検証（parseWorks）に失敗したときは 422 を返し再検証を実行せず、未検証の不正 ID（] を含む値・重複含む）や公式外の type をログへ出さない", async () => {
     const { rawBody, signature } = signBody(
-      '{"api":"works","id":"個人情報を含む不正ID","type":"unexpected-type"}',
+      '{"api":"works","id":"個人情報を含む不正ID","type":"published"}',
     );
     const fetchRawWorks = vi.fn().mockResolvedValue([
       {
@@ -205,7 +205,7 @@ describe("handleRevalidateRequest", () => {
     expect(logged.webhookType).toBeUndefined();
     expect(JSON.stringify(logged)).not.toContain("個人情報");
     expect(JSON.stringify(logged)).not.toContain("dummy@example.com");
-    expect(JSON.stringify(logged)).not.toContain("unexpected-type");
+    expect(JSON.stringify(logged)).not.toContain("published");
   });
 
   it("署名と事前検証を通過したときのみ取得後に works タグを再検証し 200 を返す", async () => {

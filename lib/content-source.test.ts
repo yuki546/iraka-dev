@@ -250,51 +250,80 @@ describe("summarizeFetchError / toSafeFetchError", () => {
 });
 
 describe("fetchAllContentsSafely", () => {
-  it("通常の一覧取得時は同一の AbortSignal と cache: no-store を共有して totalCount 一致を確認する", async () => {
-    const getAllContents = vi.fn().mockResolvedValue([{ id: "sample-a" }]);
-    const getList = vi.fn().mockResolvedValue({ contents: [], totalCount: 1 });
-    const client: MicroCmsListClient = { getAllContents, getList };
+  it("100 件以下（0 件・通常・ちょうど 100 件）は getList 1 回だけで全件取得し同一応答の totalCount と照合する", async () => {
+    const hundredItems = Array.from({ length: 100 }, (_, i) => ({
+      id: `item-${i}`,
+    }));
+
+    for (const contents of [[], [{ id: "sample-a" }], hundredItems]) {
+      const getList = vi
+        .fn()
+        .mockResolvedValue({ contents, totalCount: contents.length });
+      const client: MicroCmsListClient = { getList };
+
+      const result = await fetchAllContentsSafely(client, "works", 10_000);
+      expect(result).toEqual(contents);
+      expect(getList).toHaveBeenCalledTimes(1);
+      expect(getList).toHaveBeenCalledWith({
+        endpoint: "works",
+        queries: { limit: 100, offset: 0 },
+        customRequestInit: expect.objectContaining({
+          cache: "no-store",
+          signal: expect.any(AbortSignal),
+        }),
+      });
+    }
+  });
+
+  it("100 件超のときは同じ AbortSignal と cache: no-store を共有して続きのページを取得する", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, i) => ({
+      id: `item-${i}`,
+    }));
+    const secondPage = Array.from({ length: 25 }, (_, i) => ({
+      id: `item-${100 + i}`,
+    }));
+
+    const getList = vi
+      .fn()
+      .mockResolvedValueOnce({ contents: firstPage, totalCount: 125 })
+      .mockResolvedValueOnce({ contents: secondPage, totalCount: 125 });
+    const client: MicroCmsListClient = { getList };
 
     const result = await fetchAllContentsSafely(client, "works", 10_000);
-    expect(result).toEqual([{ id: "sample-a" }]);
-
-    const allInit = getAllContents.mock.calls[0]?.[0]?.customRequestInit;
-    const listInit = getList.mock.calls[0]?.[0]?.customRequestInit;
-    expect(allInit?.cache).toBe("no-store");
-    expect(allInit?.signal).toBeInstanceOf(AbortSignal);
-    expect(listInit?.cache).toBe("no-store");
-    expect(listInit?.signal).toBe(allInit?.signal);
-    expect(getList).toHaveBeenCalledWith({
-      endpoint: "works",
-      queries: { limit: 0 },
-      customRequestInit: allInit,
+    expect(result).toHaveLength(125);
+    expect(result[0]).toEqual({ id: "item-0" });
+    expect(result[124]).toEqual({ id: "item-124" });
+    expect(getList).toHaveBeenCalledTimes(2);
+    expect(getList.mock.calls[0]?.[0]?.queries).toEqual({
+      limit: 100,
+      offset: 0,
     });
+    expect(getList.mock.calls[1]?.[0]?.queries).toEqual({
+      limit: 100,
+      offset: 100,
+    });
+
+    const firstInit = getList.mock.calls[0]?.[0]?.customRequestInit;
+    const secondInit = getList.mock.calls[1]?.[0]?.customRequestInit;
+    expect(firstInit?.cache).toBe("no-store");
+    expect(firstInit?.signal).toBeInstanceOf(AbortSignal);
+    expect(secondInit?.signal).toBe(firstInit?.signal);
   });
 
-  it("空配列が返ったとき totalCount === 0 を確認できれば正当な 0 件として通す", async () => {
-    const client: MicroCmsListClient = {
-      getAllContents: vi.fn().mockResolvedValue([]),
-      getList: vi.fn().mockResolvedValue({ contents: [], totalCount: 0 }),
-    };
-
-    const result = await fetchAllContentsSafely(client, "works", 10_000);
-    expect(result).toEqual([]);
-  });
-
-  it("totalCount が欠落または取得件数と一致しない（部分欠損含む）場合は SafeFetchError を投げる", async () => {
-    const cases: Array<{ contents: unknown[]; meta: unknown }> = [
-      { contents: [], meta: {} },
-      { contents: [], meta: { totalCount: 3 } },
-      { contents: [], meta: { totalCount: "0" } },
-      { contents: [], meta: null },
-      { contents: [{ id: "sample-a" }], meta: { totalCount: 2 } },
-      { contents: [{ id: "sample-a" }], meta: {} },
+  it("応答形式が不正（{}・null・配列欠落・totalCount 不正）なときは形式不正エラーを投げる", async () => {
+    const malformedResponses: unknown[] = [
+      {},
+      null,
+      [],
+      { contents: [], totalCount: "0" },
+      { contents: [], totalCount: -1 },
+      { contents: "not-array", totalCount: 0 },
+      { totalCount: 0 },
     ];
 
-    for (const { contents, meta } of cases) {
+    for (const response of malformedResponses) {
       const client: MicroCmsListClient = {
-        getAllContents: vi.fn().mockResolvedValue(contents),
-        getList: vi.fn().mockResolvedValue(meta),
+        getList: vi.fn().mockResolvedValue(response),
       };
 
       await expect(
@@ -305,7 +334,54 @@ describe("fetchAllContentsSafely", () => {
     }
   });
 
-  it("getAllContents または件数確認 getList が秘密情報を含む例外を投げても安全な SafeFetchError に変換する", async () => {
+  it("部分欠損（足りないまま 0 件応答・totalCount 超過・ページ間 totalCount 変化）は件数不一致エラーで区別して失敗させる", async () => {
+    const cases: Array<() => MicroCmsListClient> = [
+      // totalCount: 2 なのに 1 件しか返らず、次ページで 0 件
+      () => ({
+        getList: vi
+          .fn()
+          .mockResolvedValueOnce({ contents: [{ id: "a" }], totalCount: 2 })
+          .mockResolvedValueOnce({ contents: [], totalCount: 2 }),
+      }),
+      // totalCount: 1 なのに最初から 0 件
+      () => ({
+        getList: vi.fn().mockResolvedValue({ contents: [], totalCount: 1 }),
+      }),
+      // totalCount: 0 なのに 1 件返る
+      () => ({
+        getList: vi
+          .fn()
+          .mockResolvedValue({ contents: [{ id: "a" }], totalCount: 0 }),
+      }),
+      // ページ間で totalCount が変わった
+      () => ({
+        getList: vi
+          .fn()
+          .mockResolvedValueOnce({
+            contents: Array.from({ length: 100 }, (_, i) => ({
+              id: `item-${i}`,
+            })),
+            totalCount: 105,
+          })
+          .mockResolvedValueOnce({
+            contents: Array.from({ length: 5 }, (_, i) => ({
+              id: `item-${100 + i}`,
+            })),
+            totalCount: 106,
+          }),
+      }),
+    ];
+
+    for (const createClientMock of cases) {
+      await expect(
+        fetchAllContentsSafely(createClientMock(), "works", 10_000),
+      ).rejects.toThrowError(
+        new SafeFetchError("取得件数が totalCount と一致しません"),
+      );
+    }
+  });
+
+  it("SDK が秘密情報を含む例外を投げても（1 ページ目・2 ページ目とも）cause や秘密情報を含まない SafeFetchError に変換する", async () => {
     const sdkError = Object.assign(
       new Error(
         'Network Error. Details: Headers.set "secret-key-line1\nsecret-key-line2" on https://secret-sub.microcms.io',
@@ -318,12 +394,18 @@ describe("fetchAllContentsSafely", () => {
 
     const clients: MicroCmsListClient[] = [
       {
-        getAllContents: vi.fn().mockRejectedValue(sdkError),
-        getList: vi.fn(),
+        getList: vi.fn().mockRejectedValue(sdkError),
       },
       {
-        getAllContents: vi.fn().mockResolvedValue([{ id: "sample-a" }]),
-        getList: vi.fn().mockRejectedValue(sdkError),
+        getList: vi
+          .fn()
+          .mockResolvedValueOnce({
+            contents: Array.from({ length: 100 }, (_, i) => ({
+              id: `item-${i}`,
+            })),
+            totalCount: 120,
+          })
+          .mockRejectedValueOnce(sdkError),
       },
     ];
 

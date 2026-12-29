@@ -9,15 +9,7 @@ const revalidatePayloadSchema = z.object({
 });
 
 const SAFE_WEBHOOK_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
-const ALLOWED_WEBHOOK_TYPES = new Set([
-  "new",
-  "edit",
-  "delete",
-  "published",
-  "updated",
-  "deleted",
-  "unpublished",
-]);
+const ALLOWED_WEBHOOK_TYPES = new Set(["new", "edit", "delete"]);
 
 export interface RevalidateRequestInput {
   readonly rawBody: Uint8Array;
