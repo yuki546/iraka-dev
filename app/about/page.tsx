@@ -1,16 +1,23 @@
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Phrase } from "@/components/phrase";
 import { Section } from "@/components/section";
 import { Signature } from "@/components/signature";
 import { SkillList } from "@/components/skill-list";
+import { buttonVariants } from "@/components/ui/button";
 import { career } from "@/lib/profile";
+import { getWorkPage } from "@/lib/works";
+
+const THIS_SITE_WORK_ID = "this-site";
 
 export const metadata: Metadata = {
   title: "プロフィール",
   description: "経歴と、使ってきた技術です。",
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const thisSiteWork = await getWorkPage(THIS_SITE_WORK_ID);
   return (
     <div className="mx-auto max-w-[860px] pt-9 sm:pt-16">
       <h1 className="mb-5 font-extrabold text-4xl tracking-tight">
@@ -50,6 +57,23 @@ export default function AboutPage() {
           Next.js、TypeScript、Tailwind
           CSS、shadcn/ui、microCMSで作り、Vercelで公開しています。実装にはAIを使い、差分を読んで直しながら仕上げています。
         </p>
+        {thisSiteWork && (
+          <Link
+            href={`/works/${thisSiteWork.id}`}
+            prefetch
+            className={buttonVariants({
+              variant: "link",
+              size: "text",
+              className: "mt-4",
+            })}
+          >
+            このサイトの制作について
+            <ArrowRight
+              className="transition-transform group-hover/button:translate-x-1"
+              aria-hidden="true"
+            />
+          </Link>
+        )}
       </Section>
     </div>
   );
