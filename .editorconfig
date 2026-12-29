@@ -10,3 +10,7 @@ trim_trailing_whitespace = true
 
 [*.md]
 trim_trailing_whitespace = false
+
+# Next.js のメタデータ画像ローダーは .alt.txt を末尾改行ごと読み込むため、改行を付けない
+[*.alt.txt]
+insert_final_newline = false

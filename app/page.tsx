@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { ArrowRight } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CaseCard } from "@/components/home/case-card";
 import { LayerStack } from "@/components/home/layer-stack";
@@ -15,6 +16,12 @@ import {
   formatHomeClientWorksSummary,
   selectHomeClientWorks,
 } from "@/lib/works/rows";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default async function HomePage() {
   const [featuredWorks, works] = await Promise.all([

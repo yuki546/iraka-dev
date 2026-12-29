@@ -7,6 +7,9 @@ import { toWorkRow } from "@/lib/works/rows";
 export const metadata: Metadata = {
   title: "実績一覧",
   description: "Web制作会社で担当したサイトと、個人で作ったものの一覧です。",
+  alternates: {
+    canonical: "/works",
+  },
 };
 
 export default async function WorksPage() {

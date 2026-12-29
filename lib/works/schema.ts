@@ -5,6 +5,7 @@ import {
   isValidHttpsUrl,
   sanitizeRichText,
 } from "@/lib/rich-text";
+import { hasWorkDetail } from "./detail";
 import {
   type WorkCoverName,
   type WorkDemoName,
@@ -230,19 +231,21 @@ export function parseWorks(raw: unknown): Work[] {
   throw new Error(`実績データの検証に失敗しました: ${details.join("; ")}`);
 }
 
+export { hasWorkDetail };
+
 /** 詳細ページを持つ実績（headline が設定されている実績）を id で検索する */
 export function findWorkDetail(
   works: readonly Work[],
   id: string,
 ): WorkDetail | undefined {
   const work = works.find((item) => item.id === id);
-  return work?.headline ? { ...work, headline: work.headline } : undefined;
+  return work && hasWorkDetail(work) ? work : undefined;
 }
 
 /** トップページの「実装の事例」に並べる実績（cover と headline が両方そろった実績）を抽出する */
 export function selectFeaturedWorks(works: readonly Work[]): FeaturedWork[] {
   return works.filter(
     (work): work is FeaturedWork =>
-      work.cover !== undefined && work.headline !== undefined,
+      work.cover !== undefined && hasWorkDetail(work),
   );
 }

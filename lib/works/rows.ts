@@ -1,3 +1,4 @@
+import { hasWorkDetail } from "./detail";
 import type { WorkKind } from "./options";
 import type { Work } from "./schema";
 
@@ -18,7 +19,7 @@ export function toWorkRow(work: Work, index: number): WorkRow {
     name: work.name,
     kind: work.kind,
     ...(work.note !== undefined ? { note: work.note } : {}),
-    hasPage: work.headline !== undefined,
+    hasPage: hasWorkDetail(work),
   };
 }
 
