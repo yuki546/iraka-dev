@@ -14,6 +14,9 @@ const THIS_SITE_WORK_ID = "this-site";
 export const metadata: Metadata = {
   title: "プロフィール",
   description: "経歴と、使ってきた技術です。",
+  alternates: {
+    canonical: "/about",
+  },
 };
 
 export default async function AboutPage() {

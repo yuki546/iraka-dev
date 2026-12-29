@@ -1,3 +1,4 @@
+import { hasWorkDetail } from "./detail";
 import type { Work } from "./schema";
 
 /**
@@ -10,9 +11,7 @@ export const PLACEHOLDER_WORK_ID = "__placeholder__";
 export function buildWorkStaticParams(
   works: readonly Pick<Work, "id" | "headline">[],
 ): { id: string }[] {
-  const params = works
-    .filter((work) => work.headline !== undefined)
-    .map(({ id }) => ({ id }));
+  const params = works.filter(hasWorkDetail).map(({ id }) => ({ id }));
 
   return params.length > 0 ? params : [{ id: PLACEHOLDER_WORK_ID }];
 }

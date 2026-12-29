@@ -3,10 +3,11 @@ import { site } from "@/lib/site";
 import { buildWorkMetadata } from "@/lib/works/metadata";
 
 describe("buildWorkMetadata", () => {
-  it("summary がある実績では見出しと実績名から title を、summary から description を返す", () => {
+  it("summary がある実績では title・description・canonical を返す", () => {
     expect(
       buildWorkMetadata(
         {
+          id: "sample-company-a",
           name: "見本の会社A",
           headline: "見本の個別見出し",
           summary: "見本の概要説明です。",
@@ -16,6 +17,9 @@ describe("buildWorkMetadata", () => {
     ).toEqual({
       title: "見本の個別見出し（見本の会社A）",
       description: "見本の概要説明です。",
+      alternates: {
+        canonical: "/works/sample-company-a",
+      },
     });
   });
 
@@ -23,6 +27,7 @@ describe("buildWorkMetadata", () => {
     expect(
       buildWorkMetadata(
         {
+          id: "sample-company-b",
           name: "見本の会社B",
           headline: "概要なしの見本見出し",
           summary: undefined,
@@ -32,6 +37,9 @@ describe("buildWorkMetadata", () => {
     ).toEqual({
       title: "概要なしの見本見出し（見本の会社B）",
       description: site.description,
+      alternates: {
+        canonical: "/works/sample-company-b",
+      },
     });
   });
 });
