@@ -386,6 +386,24 @@ describe("parseWorks", () => {
     expect(() => parseWorks(rawList)).toThrow(/\[id=sample-dup\] id/);
   });
 
+  it("形式違反の id（] や記号を含む値・重複含む）は生の id をエラー文に含めず配列位置で報告する", () => {
+    const rawList = [
+      createMinimalRawWork({ id: "ok]dummy@example.com", name: "見本1" }),
+      createMinimalRawWork({ id: "ok]dummy@example.com", name: "見本2" }),
+    ];
+
+    let message = "";
+    try {
+      parseWorks(rawList);
+    } catch (error) {
+      message = error instanceof Error ? error.message : "";
+    }
+
+    expect(message).toContain("[index=0] id:");
+    expect(message).toContain("[index=1] id:");
+    expect(message).not.toContain("dummy@example.com");
+  });
+
   it("配列以外の入力や null 要素も整形済みエラーとして報告する", () => {
     expect(() => parseWorks(null)).toThrow(
       /実績データの検証に失敗しました: \[\(root\)\] \(root\)/,

@@ -158,7 +158,7 @@ export const worksListSchema = z.array(workSchema).superRefine((works, ctx) => {
       ctx.addIssue({
         code: "custom",
         path: [index, "id"],
-        message: `実績の id "${work.id}" が重複しています`,
+        message: "実績の id が重複しています",
       });
     }
     seenIds.add(work.id);
@@ -172,12 +172,21 @@ export type ContentBlock = z.infer<typeof contentBlockSchema>;
 export type WorkDetail = Work & { headline: string };
 export type FeaturedWork = Work & { cover: WorkCoverName; headline: string };
 
+const MAX_LOGGED_WORK_ID_LENGTH = 128;
+
 function extractRawWorkId(rawItem: unknown): string | undefined {
   if (!isRecord(rawItem) || typeof rawItem.id !== "string") {
     return undefined;
   }
   const trimmed = rawItem.id.trim();
-  return hasVisibleText(trimmed) ? trimmed : undefined;
+  if (
+    trimmed.length === 0 ||
+    trimmed.length > MAX_LOGGED_WORK_ID_LENGTH ||
+    !WORK_ID_PATTERN.test(trimmed)
+  ) {
+    return undefined;
+  }
+  return trimmed;
 }
 
 function formatIssuePath(path: readonly PropertyKey[]): string {

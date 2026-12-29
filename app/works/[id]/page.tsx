@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { ExternalLink } from "@/components/external-link";
 import { Phrase } from "@/components/phrase";
 import {
@@ -31,11 +31,9 @@ export async function generateStaticParams() {
   return buildWorkStaticParams(await getWorks());
 }
 
-const getCachedWorkPage = cache(getWorkPage);
-
 async function findWork(params: PageProps<"/works/[id]">["params"]) {
   const { id } = await params;
-  return (await getCachedWorkPage(id)) ?? notFound();
+  return (await getWorkPage(id)) ?? notFound();
 }
 
 export async function generateMetadata({
@@ -47,7 +45,7 @@ export async function generateMetadata({
 
 export default async function WorkPage({ params }: PageProps<"/works/[id]">) {
   const { id } = await params;
-  const work = await getCachedWorkPage(id);
+  const work = await getWorkPage(id);
   return (
     <article className="mx-auto min-w-0 max-w-[860px] pt-4 sm:pt-6">
       {work ? (
