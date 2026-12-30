@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { LEGACY_WORK_REDIRECTS } from "@/lib/works/redirects";
+import {
+  SAMPLE_UNPUBLISHED_DRAFT_HEADLINE,
+  SAMPLE_UNPUBLISHED_DRAFT_ID,
+} from "@/lib/works/sample-draft";
 import { E2E_PREVIEW_SECRET, E2E_SITES_PAGE_KEY } from "./constants";
 import {
   AXE_VIEWPORTS,
@@ -138,6 +142,19 @@ test.describe("microCMS 下書きプレビュー（/api/draft・プレビュー�
     const postDraftRes = await request.post("/api/draft", { maxRedirects: 0 });
     expect(postDraftRes.status()).toBe(405);
 
+    const headDraftRes = await request.head(
+      buildDraftEnableUrl({
+        secret: E2E_PREVIEW_SECRET,
+        id: TARGET_WORK_ID,
+        draftKey: "dk_head_probe",
+      }),
+      { maxRedirects: 0 },
+    );
+    expect(headDraftRes.status()).toBe(405);
+    expect(headDraftRes.headers().allow).toBe("GET");
+    expect(headDraftRes.headers()["cache-control"]).toContain("no-store");
+    expect(headDraftRes.headers()["set-cookie"]).toBeUndefined();
+
     const getExitRes = await request.get("/api/draft/exit", {
       maxRedirects: 0,
     });
@@ -193,19 +210,21 @@ test.describe("microCMS 下書きプレビュー（/api/draft・プレビュー�
     );
     await expect(page.locator('head link[rel="canonical"]')).toHaveCount(1);
 
-    // プレビュー有効化 → 対象詳細ページでバナーと下書き見出し・noindex・private, no-store が返される
+    // プレビュー有効化 → 対象詳細ページで 200・バナー・下書き見出し・noindex・private, no-store が返される
     const draftPageRes = await page.goto(enableUrl);
+    expect(draftPageRes?.status()).toBe(200);
     await expect(page).toHaveURL(new RegExp(`${TARGET_WORK_ROUTE}$`));
     const draftCacheControl = draftPageRes?.headers()["cache-control"] ?? "";
     expect(draftCacheControl).toContain("private");
     expect(draftCacheControl).toContain("no-store");
     await waitForPageReady(page, TARGET_WORK_ROUTE);
 
-    // プレビュー継続中でも別ブラウザコンテキストの一般訪問者には公開版のみが配信される
+    // プレビュー継続中でも別ブラウザコンテキストの一般訪問者には 200 で公開版のみが配信される
     const visitorContext = await browser.newContext();
     try {
       const visitorPage = await visitorContext.newPage();
-      await visitorPage.goto(TARGET_WORK_ROUTE);
+      const visitorRes = await visitorPage.goto(TARGET_WORK_ROUTE);
+      expect(visitorRes?.status()).toBe(200);
       await waitForPageReady(visitorPage, TARGET_WORK_ROUTE);
       await expect(
         visitorPage.locator('aside[aria-label="下書きプレビュー"]'),
@@ -282,6 +301,90 @@ test.describe("microCMS 下書きプレビュー（/api/draft・プレビュー�
     await expect(page.locator('head link[rel="canonical"]')).toHaveCount(1);
 
     monitor.expectNoErrors("draft-preview-lifecycle");
+  });
+
+  test("公開一覧・generateStaticParams 外の新規未公開下書き id でも、通常 404 → プレビュー中 200 → 別コンテキスト 404 → 終了後 404 で隔離動作する", async ({
+    browser,
+    page,
+    request,
+  }) => {
+    const unpublishedRoute = `/works/${SAMPLE_UNPUBLISHED_DRAFT_ID}`;
+
+    // 通常訪問時は事前生成対象外のため HTTP 404
+    const initialRawRes = await request.get(unpublishedRoute, {
+      maxRedirects: 0,
+    });
+    expect(initialRawRes.status()).toBe(404);
+
+    // draftKey なしの /api/draft も未公開のため 404 で拒否し Cookie を発行しない
+    const withoutDraftKeyRes = await request.get(
+      buildDraftEnableUrl({
+        secret: E2E_PREVIEW_SECRET,
+        id: SAMPLE_UNPUBLISHED_DRAFT_ID,
+      }),
+      { maxRedirects: 0 },
+    );
+    expect(withoutDraftKeyRes.status()).toBe(404);
+    expect(withoutDraftKeyRes.headers()["set-cookie"]).toBeUndefined();
+
+    // draftKey 付きでプレビュー有効化すると HTTP 200 で下書き詳細とバナーを描画する
+    const monitor = attachErrorMonitor(page);
+    const previewRes = await page.goto(
+      buildDraftEnableUrl({
+        secret: E2E_PREVIEW_SECRET,
+        id: SAMPLE_UNPUBLISHED_DRAFT_ID,
+        draftKey: "e2e_unpublished_draft_key_01",
+      }),
+    );
+    expect(previewRes?.status()).toBe(200);
+    await expect(page).toHaveURL(new RegExp(`${unpublishedRoute}$`));
+    const cacheControl = previewRes?.headers()["cache-control"] ?? "";
+    expect(cacheControl).toContain("private");
+    expect(cacheControl).toContain("no-store");
+    await waitForPageReady(page, unpublishedRoute);
+
+    const banner = page.locator('aside[aria-label="下書きプレビュー"]');
+    await expect(banner).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      SAMPLE_UNPUBLISHED_DRAFT_HEADLINE,
+    );
+
+    const robots = await page
+      .locator('head meta[name="robots"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute("content") ?? ""));
+    expect(
+      robots.some((c) => c.includes("noindex") && c.includes("nofollow")),
+    ).toBe(true);
+    await expect(page.locator('head link[rel="canonical"]')).toHaveCount(0);
+
+    // プレビュー継続中でも独立ブラウザコンテキストの一般訪問者には HTTP 404 のまま漏れない
+    const visitorContext = await browser.newContext();
+    try {
+      const visitorPage = await visitorContext.newPage();
+      const visitorRes = await visitorPage.goto(unpublishedRoute);
+      expect(visitorRes?.status()).toBe(404);
+      await expect(
+        visitorPage.getByRole("heading", {
+          level: 1,
+          name: "ページが見つかりません",
+        }),
+      ).toBeVisible();
+    } finally {
+      await visitorContext.close();
+    }
+
+    // プレビューを終了すると /works へ戻り、未公開ルートへの再アクセスも HTTP 404 に戻る
+    await banner.getByRole("button", { name: "プレビューを終了" }).click();
+    await expect(page).toHaveURL(/\/works$/);
+    await waitForPageReady(page, "/works");
+    await expect(banner).toHaveCount(0);
+
+    monitor.expectNoErrors("unpublished-draft-preview");
+
+    const afterExitRawRes = await request.get(unpublishedRoute, {
+      maxRedirects: 0,
+    });
+    expect(afterExitRawRes.status()).toBe(404);
   });
 
   test("Draft Mode 有効中に未知の実績 id へアクセスした場合も HTTP 404 を返す", async ({

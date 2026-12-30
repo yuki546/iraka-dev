@@ -58,3 +58,17 @@ export async function GET(request: Request) {
     },
   });
 }
+
+/**
+ * Next.js による HEAD → GET 自動委譲で外部取得や Cookie 発行（副作用）が走るのを防ぐため、
+ * HEAD メソッドは明示的に 405 で拒否する。
+ */
+export function HEAD() {
+  return new Response(null, {
+    status: 405,
+    headers: {
+      ...DRAFT_NO_STORE_HEADERS,
+      Allow: "GET",
+    },
+  });
+}

@@ -21,7 +21,7 @@ import {
   DRAFT_PREVIEW_COOKIE_NAME,
   parseDraftPreviewCookie,
 } from "@/lib/draft";
-import { GET } from "./route";
+import { GET, HEAD } from "./route";
 
 const DUMMY_PREVIEW_SECRET = "dummy_preview_secret_token_0123456789";
 
@@ -114,5 +114,18 @@ describe("GET /api/draft", () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it("HEAD リクエストは GET へ自動委譲せず 405 と Allow: GET を返し、外部取得や Cookie 発行を行わない", () => {
+    const response = HEAD();
+
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("GET");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(fetchRawDraftWorkMock).not.toHaveBeenCalled();
+    expect(draftEnableMock).not.toHaveBeenCalled();
+    expect(cookieSetMock).not.toHaveBeenCalled();
   });
 });

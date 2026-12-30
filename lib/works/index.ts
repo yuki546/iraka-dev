@@ -12,6 +12,10 @@ import sampleWorks from "@/sample-data/works.json";
 import { WORKS_CACHE_LIFE, WORKS_CACHE_TAG } from "./cache";
 import { hasWorkDetail } from "./detail";
 import {
+  SAMPLE_UNPUBLISHED_DRAFT_ID,
+  SAMPLE_UNPUBLISHED_DRAFT_RAW,
+} from "./sample-draft";
+import {
   type ContentBlock,
   type FeaturedWork,
   findWorkDetail,
@@ -67,12 +71,18 @@ export async function fetchRawDraftWork(
     return fetchDetailFromMicroCms("works", id, draftKey);
   }
 
+  const hasDraftKey = Boolean(draftKey?.trim());
+  if (id === SAMPLE_UNPUBLISHED_DRAFT_ID) {
+    return hasDraftKey
+      ? { ok: true, content: SAMPLE_UNPUBLISHED_DRAFT_RAW }
+      : { ok: false, reason: "not_found" };
+  }
+
   const found = sampleWorks.find((item) => item.id === id);
   if (!found) {
     return { ok: false, reason: "not_found" };
   }
 
-  const hasDraftKey = Boolean(draftKey?.trim());
   const hasNonEmptyHeadline =
     typeof found.headline === "string" && found.headline.trim().length > 0;
 

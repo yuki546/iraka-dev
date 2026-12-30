@@ -17,6 +17,12 @@ import { parseWork, type Work } from "@/lib/works/schema";
 /** 下書きプレビュー対象の id と draftKey を保持する HMAC 署名付きセッション Cookie 名 */
 export const DRAFT_PREVIEW_COOKIE_NAME = "iraka_draft_preview";
 
+/** 下書きプレビュー Cookie の有効期間（秒・12 時間） */
+export const DRAFT_PREVIEW_COOKIE_TTL_SECONDS = 12 * 60 * 60;
+
+/** HMAC 署名の用途分離（ドメイン分離）接頭辞 */
+export const DRAFT_PREVIEW_COOKIE_SIGNATURE_PREFIX = "iraka_draft_preview:v1:";
+
 /** プレビュー終了後の安全な固定遷移先（未公開下書き閲覧中でも 404 にならない一覧ページ） */
 export const DRAFT_EXIT_REDIRECT_PATH = "/works";
 
@@ -38,11 +44,17 @@ const draftCookiePayloadSchema = z.object({
     .regex(DRAFT_WORK_ID_PATTERN)
     .refine((id) => !isLegacyWorkRedirectId(id)),
   draftKey: z.string().regex(DRAFT_KEY_PATTERN).optional(),
+  exp: z.number().int().positive(),
 });
 
 export interface DraftPreviewCookiePayload {
   readonly id: string;
   readonly draftKey?: string;
+}
+
+export interface DraftCookieTimeOptions {
+  readonly nowMs?: number;
+  readonly ttlSeconds?: number;
 }
 
 export interface DraftCookieOptions {
@@ -147,7 +159,9 @@ function parseDraftKeyParam(
 }
 
 function signCookieSegment(encodedPayload: string, secret: string): string {
-  return createHmac("sha256", secret).update(encodedPayload).digest("hex");
+  return createHmac("sha256", secret)
+    .update(`${DRAFT_PREVIEW_COOKIE_SIGNATURE_PREFIX}${encodedPayload}`)
+    .digest("hex");
 }
 
 /**
@@ -176,19 +190,25 @@ export function buildExpiredDraftPreviewCookieOptions(
 }
 
 /**
- * 下書きプレビュー情報を HMAC-SHA256 署名付きの Cookie 値（`<base64url>.<hmac>`）に直列化する。
+ * 下書きプレビュー情報を有効期限（exp）と用途分離接頭辞つきの HMAC-SHA256 署名 Cookie 値（`<base64url>.<hmac>`）に直列化する。
  */
 export function serializeDraftPreviewCookie(
   payload: DraftPreviewCookiePayload,
   configuredSecret: string | undefined,
+  options?: DraftCookieTimeOptions,
 ): string {
   const normalizedSecret = normalizeUrlSafeSecret(configuredSecret);
   if (!normalizedSecret) {
     throw new Error("MICROCMS_PREVIEW_SECRET が未設定または形式不正です");
   }
+  const nowSeconds = Math.floor((options?.nowMs ?? Date.now()) / 1000);
+  const ttlSeconds = options?.ttlSeconds ?? DRAFT_PREVIEW_COOKIE_TTL_SECONDS;
+  const exp = nowSeconds + ttlSeconds;
+
   const json = JSON.stringify({
     id: payload.id,
     ...(payload.draftKey !== undefined ? { draftKey: payload.draftKey } : {}),
+    exp,
   });
   const encodedPayload = Buffer.from(json, "utf8").toString("base64url");
   const signature = signCookieSegment(encodedPayload, normalizedSecret);
@@ -196,12 +216,13 @@ export function serializeDraftPreviewCookie(
 }
 
 /**
- * HMAC-SHA256 署名付き Cookie 文字列を定数時間で署名検証したうえで復元する。
- * シークレット未設定・シークレットローテーション後・ペイロード改ざん・形式不正時はすべて undefined を返す。
+ * HMAC-SHA256 署名付き Cookie 文字列を定数時間で署名検証・有効期限（exp）確認したうえで復元する。
+ * シークレット未設定・シークレット変更後・用途違い署名・期限切れ・改ざん・形式不正時はすべて undefined を返す。
  */
 export function parseDraftPreviewCookie(
   rawValue: string | undefined,
   configuredSecret: string | undefined,
+  options?: Pick<DraftCookieTimeOptions, "nowMs">,
 ): DraftPreviewCookiePayload | undefined {
   const normalizedSecret = normalizeUrlSafeSecret(configuredSecret);
   if (!normalizedSecret || !rawValue || rawValue.length > 2048) {
@@ -231,7 +252,21 @@ export function parseDraftPreviewCookie(
     const json = Buffer.from(encodedPayload, "base64url").toString("utf8");
     const parsed: unknown = JSON.parse(json);
     const result = draftCookiePayloadSchema.safeParse(parsed);
-    return result.success ? result.data : undefined;
+    if (!result.success) {
+      return undefined;
+    }
+
+    const nowSeconds = Math.floor((options?.nowMs ?? Date.now()) / 1000);
+    if (result.data.exp <= nowSeconds) {
+      return undefined;
+    }
+
+    return {
+      id: result.data.id,
+      ...(result.data.draftKey !== undefined
+        ? { draftKey: result.data.draftKey }
+        : {}),
+    };
   } catch {
     return undefined;
   }
@@ -406,7 +441,8 @@ function resolveExpectedRequestProtocol(
  * 状態変更 POST（プレビュー終了）が同一オリジンから送信されたことを検証する。
  * 1. Sec-Fetch-Site が付与されている場合は "same-origin" のみ許可する
  *    （Referrer-Policy: no-referrer の限定公開ページ上から送信されて Origin: null になる場合も通過可能）
- * 2. Sec-Fetch-Site がないクライアントのみ Origin の protocol + host と X-Forwarded-Proto/Host（または request URL protocol + Host）を厳密照合する
+ * 2. Sec-Fetch-Site がないクライアントのみ、既定ポート（:443 / :80）を URL 正規化したうえで
+ *    Origin と期待側 origin（X-Forwarded-Proto/Host または request protocol + Host）を厳密照合する
  * 3. いずれも確認できない場合は拒否する（フェイルクローズ）
  */
 export function isSameOriginPostRequest(
@@ -430,10 +466,17 @@ export function isSameOriginPostRequest(
 
   try {
     const parsedOrigin = new URL(rawOrigin);
-    return (
-      parsedOrigin.protocol === expectedProtocol &&
-      parsedOrigin.host.toLowerCase() === expectedHost
-    );
+    if (
+      parsedOrigin.protocol !== "https:" &&
+      parsedOrigin.protocol !== "http:"
+    ) {
+      return false;
+    }
+    const expectedUrl = new URL(`${expectedProtocol}//${expectedHost}`);
+    if (expectedUrl.username || expectedUrl.password) {
+      return false;
+    }
+    return parsedOrigin.origin === expectedUrl.origin;
   } catch {
     return false;
   }

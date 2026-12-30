@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { SafeFetchError } from "@/lib/content-source";
 import { LEGACY_WORK_REDIRECTS } from "@/lib/works/redirects";
@@ -5,6 +6,7 @@ import {
   buildDraftPreviewCookieOptions,
   buildExpiredDraftPreviewCookieOptions,
   DRAFT_EXIT_REDIRECT_PATH,
+  DRAFT_PREVIEW_COOKIE_TTL_SECONDS,
   handleDraftEnableRequest,
   handleDraftExitRequest,
   isSameOriginPostRequest,
@@ -99,6 +101,61 @@ describe("serializeDraftPreviewCookie / parseDraftPreviewCookie / CookieOptions"
     );
     expect(
       parseDraftPreviewCookie(legacyPayloadSigned, VALID_PREVIEW_SECRET),
+    ).toBeUndefined();
+  });
+
+  it("発行時刻からの有効期限（exp）経過後および用途分離接頭辞のない／異なる署名を拒否する", () => {
+    const baseNowMs = 1_767_000_000_000;
+    const signed = serializeDraftPreviewCookie(
+      { id: "sample-company-a", draftKey: "dk_ttl" },
+      VALID_PREVIEW_SECRET,
+      { nowMs: baseNowMs },
+    );
+
+    // 期限 1 秒前は有効
+    expect(
+      parseDraftPreviewCookie(signed, VALID_PREVIEW_SECRET, {
+        nowMs: baseNowMs + (DRAFT_PREVIEW_COOKIE_TTL_SECONDS - 1) * 1000,
+      }),
+    ).toEqual({
+      id: "sample-company-a",
+      draftKey: "dk_ttl",
+    });
+
+    // 期限ちょうど（exp <= now）および超過後は拒否
+    expect(
+      parseDraftPreviewCookie(signed, VALID_PREVIEW_SECRET, {
+        nowMs: baseNowMs + DRAFT_PREVIEW_COOKIE_TTL_SECONDS * 1000,
+      }),
+    ).toBeUndefined();
+    expect(
+      parseDraftPreviewCookie(signed, VALID_PREVIEW_SECRET, {
+        nowMs: baseNowMs + (DRAFT_PREVIEW_COOKIE_TTL_SECONDS + 60) * 1000,
+      }),
+    ).toBeUndefined();
+
+    // 同一シークレットでも用途分離接頭辞なし／別用途接頭辞の HMAC は拒否する
+    const [encodedPayload = ""] = signed.split(".");
+    const unprefixedSig = createHmac("sha256", VALID_PREVIEW_SECRET)
+      .update(encodedPayload)
+      .digest("hex");
+    const wrongPrefixSig = createHmac("sha256", VALID_PREVIEW_SECRET)
+      .update(`other_cookie:v1:${encodedPayload}`)
+      .digest("hex");
+
+    expect(
+      parseDraftPreviewCookie(
+        `${encodedPayload}.${unprefixedSig}`,
+        VALID_PREVIEW_SECRET,
+        { nowMs: baseNowMs },
+      ),
+    ).toBeUndefined();
+    expect(
+      parseDraftPreviewCookie(
+        `${encodedPayload}.${wrongPrefixSig}`,
+        VALID_PREVIEW_SECRET,
+        { nowMs: baseNowMs },
+      ),
     ).toBeUndefined();
   });
 
@@ -490,7 +547,43 @@ describe("isSameOriginPostRequest / handleDraftExitRequest", () => {
       }),
     ).toBe(true);
 
+    // 既定ポート（https + :443 / http + :80）は URL 正規化後に同一オリジンとして一致する
+    expect(
+      isSameOriginPostRequest({
+        secFetchSite: null,
+        origin: "https://portfolio.example",
+        host: "portfolio.example:443",
+        forwardedHost: null,
+        forwardedProto: "https",
+      }),
+    ).toBe(true);
+
+    expect(
+      isSameOriginPostRequest({
+        secFetchSite: null,
+        origin: "http://portfolio.example",
+        host: "portfolio.example:80",
+        forwardedHost: null,
+        requestProtocol: "http:",
+      }),
+    ).toBe(true);
+
     for (const badCase of [
+      // 非既定ポート（:8443 等）の不一致は拒否
+      {
+        secFetchSite: null,
+        origin: "https://portfolio.example",
+        host: "portfolio.example:8443",
+        forwardedHost: null,
+        forwardedProto: "https",
+      },
+      {
+        secFetchSite: null,
+        origin: "https://portfolio.example:8443",
+        host: "portfolio.example",
+        forwardedHost: null,
+        forwardedProto: "https",
+      },
       // HTTP Origin から HTTPS エンドポイントへのダウングレード不一致
       {
         secFetchSite: null,

@@ -213,25 +213,32 @@ test.describe("限定公開ページ（/sites/[key]）", () => {
     expect(response?.status()).toBe(200);
     await waitForPageReady(page, VALID_SITES_ROUTE);
 
+    const tableContainer = page.locator("main div.overflow-x-auto");
+    await expect(tableContainer).toBeVisible();
+    await expect(tableContainer.locator("table")).toBeVisible();
+
     for (const width of OVERFLOW_VIEWPORT_WIDTHS) {
       await page.setViewportSize({ width, height: 812 });
-      const metrics = await page.evaluate(() => {
-        const container = document.querySelector("main div.overflow-x-auto");
-        return {
-          scrollWidth: document.documentElement.scrollWidth,
-          clientWidth: document.documentElement.clientWidth,
-          tableScrollWidth: container?.scrollWidth ?? 0,
-          tableClientWidth: container?.clientWidth ?? 0,
-        };
-      });
+      const docMetrics = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      const tableMetrics = await tableContainer.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      }));
+
+      expect(docMetrics.clientWidth).toBeGreaterThan(0);
       expect(
-        metrics.scrollWidth,
+        docMetrics.scrollWidth,
         `${VALID_SITES_ROUTE} width=${width}px で横はみ出しが発生`,
-      ).toBeLessThanOrEqual(metrics.clientWidth);
+      ).toBeLessThanOrEqual(docMetrics.clientWidth);
+
+      expect(tableMetrics.clientWidth).toBeGreaterThan(0);
       expect(
-        metrics.tableScrollWidth,
+        tableMetrics.scrollWidth,
         `${VALID_SITES_ROUTE} width=${width}px でテーブル枠内に不要な横はみ出しが発生`,
-      ).toBeLessThanOrEqual(metrics.tableClientWidth);
+      ).toBeLessThanOrEqual(tableMetrics.clientWidth);
     }
   });
 
