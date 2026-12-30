@@ -33,12 +33,15 @@ test.describe("キーボード操作", () => {
     await waitForPageReady(page, "/");
 
     const nav = page.getByRole("navigation", { name: "メイン" });
+    await expect(nav.locator("[aria-current]")).toHaveCount(0);
+
     const worksLink = nav.getByRole("link", { name: "実績" });
     await tabUntilFocused(page, worksLink);
     await page.keyboard.press("Enter");
 
     await expect(page).toHaveURL(/\/works$/);
     await waitForPageReady(page, "/works");
+    await expect(nav.locator("[aria-current]")).toHaveCount(1);
     await expect(worksLink).toHaveAttribute("aria-current", "page");
     await expect(
       page.getByRole("heading", { level: 1, name: "実績一覧" }),
@@ -50,6 +53,7 @@ test.describe("キーボード操作", () => {
 
     await expect(page).toHaveURL(/\/about$/);
     await waitForPageReady(page, "/about");
+    await expect(nav.locator("[aria-current]")).toHaveCount(1);
     await expect(aboutLink).toHaveAttribute("aria-current", "page");
     await expect(
       page.getByRole("heading", { level: 1, name: "プロフィール" }),

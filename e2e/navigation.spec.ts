@@ -147,6 +147,9 @@ test.describe("主要機能とルーティング", () => {
 
     const filterGroup = page.getByRole("group", { name: "種別で絞り込む" });
     await filterGroup.getByRole("button", { name: /コーポレート/ }).click();
+    await expect(page).toHaveURL(
+      /\/works\?kind=%E3%82%B3%E3%83%BC%E3%83%9D%E3%83%AC%E3%83%BC%E3%83%88$/,
+    );
     await expect(page.getByRole("status")).toHaveText("3件を表示 ／ 全7件");
     await expectVisibleWorkNames(
       page,
