@@ -141,10 +141,30 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
       "全14件中 1〜5件を表示（1 / 3ページ）",
     );
 
-    // フリーワード検索（検索ボタンクリック）と 2 ページ目への遷移
+    // 未送信の入力は分類操作やページ送りでは確定されない（フォーム送信型の一貫性）
     const searchInput = searchRegion.getByRole("searchbox", {
       name: "フリーワード検索",
     });
+    await searchInput.fill("設計");
+    await yearGroup.getByRole("button", { name: "2025年度" }).click();
+    await expectSearchParams(page, { year: "2025" });
+    await expect(page.getByRole("status")).toHaveText(
+      "6件中 1〜5件を表示（全14件・1 / 2ページ）",
+    );
+    await expect(searchInput).toHaveValue("");
+
+    await searchInput.fill("未送信の語");
+    await pagination.getByRole("button", { name: "2ページ目" }).click();
+    await expectSearchParams(page, { year: "2025", page: "2" });
+    await expect(page.getByRole("status")).toHaveText(
+      "6件中 6〜6件を表示（全14件・2 / 2ページ）",
+    );
+    await expect(searchInput).toHaveValue("");
+
+    await searchRegion.getByRole("button", { name: "条件をリセット" }).click();
+    await expectSearchParams(page, {});
+
+    // フリーワード検索（検索ボタンクリック）と 2 ページ目への遷移
     await searchInput.fill("設計");
     await searchRegion.getByRole("button", { name: "検索" }).click();
     await expectSearchParams(page, { q: "設計" });
@@ -192,7 +212,7 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
     monitor.expectNoErrors("search-demo-core-flow");
   });
 
-  test("リロード保持・戻る／進む・確定状態全体の変化による下書き同期・同一条件再送信の履歴重複抑止", async ({
+  test("リロード保持・戻る／進む・下書き同期・同一条件再送信と連続トグルでの重複履歴抑止", async ({
     page,
   }) => {
     const monitor = attachErrorMonitor(page);
@@ -206,20 +226,18 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
       name: "フリーワード検索",
     });
     const searchSubmit = searchRegion.getByRole("button", { name: "検索" });
+    const resetButton = searchRegion.getByRole("button", {
+      name: "条件をリセット",
+    });
+    const fieldGroup = page.getByRole("group", { name: "分野" });
     const yearGroup = page.getByRole("group", { name: "年度" });
     const pagination = page.getByRole("navigation", {
       name: "検索結果のページ送り",
     });
 
-    // 初期状態でのリセット押下は履歴を増やさない
-    const initialHistoryLength = await page.evaluate(
-      () => window.history.length,
-    );
-    await searchRegion.getByRole("button", { name: "条件をリセット" }).click();
-    await page.waitForTimeout(200);
-    expect(await page.evaluate(() => window.history.length)).toBe(
-      initialHistoryLength,
-    );
+    // 初期状態でのリセット押下・空欄検索再送信は履歴を増やさない（後続の戻る検証で裏取る）
+    await resetButton.click();
+    await searchSubmit.click();
 
     // 履歴 1: 初期状態 → 履歴 2: 2025年度
     await yearGroup.getByRole("button", { name: "2025年度" }).click();
@@ -229,14 +247,13 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
     await pagination.getByRole("button", { name: "2ページ目" }).click();
     await expectSearchParams(page, { year: "2025", page: "2" });
 
-    // 同一ページの再クリックで履歴が増えないこと
-    const page2HistoryLength = await page.evaluate(() => window.history.length);
+    // 2 ページ目で同一ページ再クリック・同一検索語再送信しても 2 ページ目を維持し履歴を増やさない
     await pagination.getByRole("button", { name: "2ページ目" }).click();
-    await page.waitForTimeout(200);
-    expect(await page.evaluate(() => window.history.length)).toBe(
-      page2HistoryLength,
-    );
+    await searchSubmit.click();
     await expectSearchParams(page, { year: "2025", page: "2" });
+    await expect(page.getByRole("status")).toHaveText(
+      "6件中 6〜6件を表示（全14件・2 / 2ページ）",
+    );
 
     // リロードしても条件とページが保持される
     await page.reload();
@@ -249,48 +266,94 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
       "6件中 6〜6件を表示（全14件・2 / 2ページ）",
     );
 
-    // 検索語「設計」を確定（履歴追加）し、同一条件の検索を再クリックしても履歴を増やさない
+    // 履歴 4: 検索語「設計」を確定（2 ページ目で「設計」検索後に 2 ページ目へ移る場合も回帰検証）
     await searchInput.fill("設計");
     await searchSubmit.click();
     await expectSearchParams(page, { q: "設計", year: "2025" });
-    const searchHistoryLength = await page.evaluate(
-      () => window.history.length,
-    );
-    await searchSubmit.click();
-    await page.waitForTimeout(200);
-    expect(await page.evaluate(() => window.history.length)).toBe(
-      searchHistoryLength,
-    );
-    await expectSearchParams(page, { q: "設計", year: "2025" });
 
-    // 未確定の下書きを入れた状態で「戻る」と、重複なしで直前の ?year=2025&page=2 に戻り下書きも同期される
+    // 同一検索語（前後空白のみ違い含む）の再送信では履歴を増やさない
+    await searchInput.fill(" 設計 ");
+    await searchSubmit.click();
+    await expect(searchInput).toHaveValue("設計");
+
+    // 履歴 5: さらに分野を追加（履歴 4 が重複していないことを次段の「戻る」回数で検証する）
+    await fieldGroup.getByRole("button", { name: "橋梁・道路" }).click();
+    await expectSearchParams(page, {
+      q: "設計",
+      field: "bridge",
+      year: "2025",
+    });
+
+    // 履歴 5 → 履歴 4 → 履歴 3 → 履歴 2 → 履歴 1 を重複なしで 1 回ずつ戻れる
     await searchInput.fill("未確定の下書き");
+    await page.goBack();
+    await expectSearchParams(page, { q: "設計", year: "2025" });
+    await expect(searchInput).toHaveValue("設計");
+
+    await searchInput.fill("別画面の未確定下書き");
     await page.goBack();
     await expectSearchParams(page, { year: "2025", page: "2" });
     await expect(searchInput).toHaveValue("");
 
-    // さらに「戻る」で page=1 に戻る（?year=2025&page=2 の同一ページ再クリックで重複していないことの確認）
-    await searchInput.fill("別ページでの未確定下書き");
     await page.goBack();
     await expectSearchParams(page, { year: "2025" });
     await expect(searchInput).toHaveValue("");
 
-    // 「進む」で 2 ページ目 → 検索語「設計」へ順次復帰し、入力欄も「設計」へ同期される
-    await page.goForward();
-    await expectSearchParams(page, { year: "2025", page: "2" });
+    await page.goBack();
+    await expectSearchParams(page, {});
     await expect(searchInput).toHaveValue("");
 
+    // 「進む」で順次復帰し、入力欄の下書きも同期される
+    await page.goForward();
+    await expectSearchParams(page, { year: "2025" });
+    await page.goForward();
+    await expectSearchParams(page, { year: "2025", page: "2" });
     await page.goForward();
     await expectSearchParams(page, { q: "設計", year: "2025" });
     await expect(searchInput).toHaveValue("設計");
+
+    // 2 ページ目での同一検索語再送信でもページが 1 に戻らず履歴も増えない
+    await page.goto(`${DEMO_ROUTE}?q=%E8%A8%AD%E8%A8%88&page=2`);
+    await waitForPageReady(page, `${DEMO_ROUTE}?q=設計&page=2`);
+    await searchSubmit.click();
+    await expectSearchParams(page, { q: "設計", page: "2" });
     await expect(page.getByRole("status")).toHaveText(
-      "3件中 1〜3件を表示（全14件・1 / 1ページ）",
+      "6件中 6〜6件を表示（全14件・2 / 2ページ）",
     );
+    await pagination.getByRole("button", { name: "1ページ目" }).click();
+    await expectSearchParams(page, { q: "設計" });
+    await page.goBack();
+    await expectSearchParams(page, { q: "設計", page: "2" });
+
+    // 短時間の連続トグル（bridge → bridge,river → bridge）でも同一 URL を連続 push しない
+    await page.goto(DEMO_ROUTE);
+    await waitForPageReady(page, DEMO_ROUTE);
+    await fieldGroup.getByRole("button", { name: "橋梁・道路" }).click();
+    await expectSearchParams(page, { field: "bridge" });
+
+    const historyLenBeforeToggle = await page.evaluate(
+      () => window.history.length,
+    );
+    const riverButton = fieldGroup.getByRole("button", { name: "河川・防災" });
+    await riverButton.click();
+    await riverButton.click();
+    await expect(riverButton).toHaveAttribute("aria-pressed", "false");
+    await expect
+      .poll(() => page.evaluate(() => window.history.length))
+      .toBe(historyLenBeforeToggle + 2);
+    await expectSearchParams(page, { field: "bridge" });
+
+    await page.goBack();
+    await expectSearchParams(page, { field: "bridge,river" });
+    await page.goBack();
+    await expectSearchParams(page, { field: "bridge" });
+    await page.goBack();
+    await expectSearchParams(page, {});
 
     monitor.expectNoErrors("search-demo-history-and-reload");
   });
 
-  test("不正な URL パラメータと範囲外ページ番号が正規化され、クランプ後のページから前後移動できる", async ({
+  test("不正な URL パラメータと範囲外ページ番号が正規化され、クランプ後の再送信・前後移動が正しく動く", async ({
     page,
   }) => {
     const monitor = attachErrorMonitor(page);
@@ -321,31 +384,41 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
       "4件中 1〜4件を表示（全14件・1 / 1ページ）",
     );
 
-    // 範囲外ページ ?page=99 は最終ページ（3）にクランプされ、「前へ」で 2 ページ目へ移る
+    // 範囲外ページ ?page=99 は最終ページ（3）にクランプされ、3 再押下・空欄再送信では履歴を増やさず「前へ」で 2 へ移る
+    await page.goto(DEMO_ROUTE);
+    await waitForPageReady(page, DEMO_ROUTE);
     await page.goto(`${DEMO_ROUTE}?page=99`);
     await waitForPageReady(page, `${DEMO_ROUTE}?page=99`);
     await expect(page.getByRole("status")).toHaveText(
       "全14件中 11〜14件を表示（3 / 3ページ）",
     );
+    const searchRegion = page.getByRole("search", {
+      name: "業務データの検索と絞り込み",
+    });
     const pagination = page.getByRole("navigation", {
       name: "検索結果のページ送り",
     });
     await expect(
       pagination.getByRole("button", { name: "3ページ目" }),
     ).toHaveAttribute("aria-current", "page");
-    const clampedHistoryLength = await page.evaluate(
-      () => window.history.length,
-    );
+
     await pagination.getByRole("button", { name: "3ページ目" }).click();
-    await page.waitForTimeout(200);
-    expect(await page.evaluate(() => window.history.length)).toBe(
-      clampedHistoryLength,
+    await searchRegion.getByRole("button", { name: "検索" }).click();
+    await expect(page.getByRole("status")).toHaveText(
+      "全14件中 11〜14件を表示（3 / 3ページ）",
     );
+
     await pagination.getByRole("button", { name: "前へ" }).click();
     await expectSearchParams(page, { page: "2" });
     await expect(page.getByRole("status")).toHaveText(
       "全14件中 6〜10件を表示（2 / 3ページ）",
     );
+
+    // 1 回戻ると ?page=99、さらにもう 1 回戻ると初期状態（重複 push がない裏取り）
+    await page.goBack();
+    await expectSearchParams(page, { page: "99" });
+    await page.goBack();
+    await expectSearchParams(page, {});
 
     // 後続文字付きなど厳格検証で不正なページ番号は 1 ページ目扱いになる
     await page.goto(`${DEMO_ROUTE}?page=2abc`);
@@ -417,7 +490,7 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
     monitor.expectNoErrors("search-demo-keyboard");
   });
 
-  test("320px 幅ではページ全体がはみ出さず、業務名が初期表示され表枠内のみキーボードで横スクロールできる", async ({
+  test("狭幅（320 / 640 / 720px）で横スクロール案内が表示され、表枠内のみキーボード横スクロールでき、768px 以上で収まる", async ({
     page,
   }) => {
     const monitor = attachErrorMonitor(page);
@@ -425,30 +498,47 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
     await page.goto(DEMO_ROUTE);
     await waitForPageReady(page, DEMO_ROUTE);
 
-    await expect(
-      page.getByText("表は左右にスクロールできます。"),
-    ).toBeVisible();
-
+    const scrollHint = page.getByText("表は左右にスクロールできます。");
     const tableRegion = page.getByRole("region", { name: /検索結果一覧表/ });
     await expect(tableRegion).toHaveAttribute("tabindex", "0");
 
-    const docMetrics = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-    }));
-    const tableMetrics = await tableRegion.evaluate((element) => ({
+    // 横スクロールが必要な 320 / 640 / 720px で案内が表示され、ページ自体ははみ出さない
+    for (const width of [320, 640, 720] as const) {
+      await page.setViewportSize({ width, height: 812 });
+      await expect(scrollHint).toBeVisible();
+
+      const docMetrics = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      const tableMetrics = await tableRegion.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        overflowX: window.getComputedStyle(element).overflowX,
+      }));
+
+      expect(docMetrics.scrollWidth, `width=${width}`).toBeLessThanOrEqual(
+        docMetrics.clientWidth,
+      );
+      expect(tableMetrics.scrollWidth, `width=${width}`).toBeGreaterThan(
+        tableMetrics.clientWidth,
+      );
+      expect(["auto", "scroll"]).toContain(tableMetrics.overflowX);
+    }
+
+    // 768px（md）では表が枠内に収まり、案内は非表示になる
+    await page.setViewportSize({ width: 768, height: 812 });
+    await expect(scrollHint).toBeHidden();
+    const mdTableMetrics = await tableRegion.evaluate((element) => ({
       scrollWidth: element.scrollWidth,
       clientWidth: element.clientWidth,
-      overflowX: window.getComputedStyle(element).overflowX,
-      scrollLeft: element.scrollLeft,
     }));
+    expect(mdTableMetrics.scrollWidth).toBeLessThanOrEqual(
+      mdTableMetrics.clientWidth,
+    );
 
-    expect(docMetrics.scrollWidth).toBeLessThanOrEqual(docMetrics.clientWidth);
-    expect(tableMetrics.scrollWidth).toBeGreaterThan(tableMetrics.clientWidth);
-    expect(["auto", "scroll"]).toContain(tableMetrics.overflowX);
-    expect(tableMetrics.scrollLeft).toBe(0);
-
-    // 初期表示で先頭列「業務名」の見出しが枠内の左端に見えること
+    // 320px に戻し、業務名が初期表示された状態からキーボードの右矢印で表枠内のみ横スクロールできる
+    await page.setViewportSize({ width: 320, height: 812 });
     const nameHeaderBox = await tableRegion
       .locator("thead th")
       .first()
@@ -456,7 +546,6 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
     expect(nameHeaderBox).not.toBeNull();
     expect(nameHeaderBox?.x ?? 999).toBeLessThan(120);
 
-    // フォーカスして右矢印キーで横スクロールできること
     await tableRegion.focus();
     await expect(tableRegion).toBeFocused();
     await page.keyboard.press("ArrowRight");
@@ -495,12 +584,12 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
     );
   });
 
-  test.describe("操作状態（絞り込み中・0 件状態）の明暗 axe WCAG 2.2 AA 検査", () => {
+  test.describe("初期表示・絞り込み中・0 件状態の明暗 axe WCAG 2.2 AA 検査", () => {
     test.use({ reducedMotion: "reduce" });
 
     for (const theme of ["light", "dark"] as const) {
       for (const viewport of AXE_VIEWPORTS) {
-        test(`${theme} 配色・${viewport.label} で絞り込み中および 0 件状態の axe 違反が 0 件`, async ({
+        test(`${theme} 配色・${viewport.label} で初期表示・絞り込み中・0 件状態の axe 違反と color-contrast 未判定が 0 件`, async ({
           page,
         }) => {
           await page.addInitScript((selectedTheme: string) => {
@@ -511,15 +600,26 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
             height: viewport.height,
           });
 
-          const routes = [
-            `${DEMO_ROUTE}?field=bridge,river&page=2`,
-            `${DEMO_ROUTE}?field=urban&year=2023`,
+          const states = [
+            {
+              route: DEMO_ROUTE,
+              expectedStatus: "全14件中 1〜5件を表示（1 / 3ページ）",
+            },
+            {
+              route: `${DEMO_ROUTE}?field=bridge,river&page=2`,
+              expectedStatus: "8件中 6〜8件を表示（全14件・2 / 2ページ）",
+            },
+            {
+              route: `${DEMO_ROUTE}?field=urban&year=2023`,
+              expectedStatus: "該当するデータはありません（全14件中 0件）",
+            },
           ] as const;
 
-          for (const route of routes) {
+          for (const { route, expectedStatus } of states) {
             const response = await page.goto(route);
             expect(response?.status()).toBe(200);
             await waitForPageReady(page, route);
+            await expect(page.getByRole("status")).toHaveText(expectedStatus);
             if (theme === "dark") {
               await expect(page.locator("html")).toHaveClass(/\bdark\b/);
             } else {
@@ -533,6 +633,10 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
             expect(
               results.violations,
               `${route} (${theme}, ${viewport.label}) の axe 違反`,
+            ).toEqual([]);
+            expect(
+              results.incomplete.filter((rule) => rule.id === "color-contrast"),
+              `${route} (${theme}, ${viewport.label}) の color-contrast 未判定`,
             ).toEqual([]);
           }
         });

@@ -17,6 +17,7 @@ import {
   normalizeSearchKeyword,
   paginateSearchDemoItems,
   parsePositivePageParam,
+  parseSearchDemoFromSearchParams,
   querySearchDemo,
   serializeCommittedStateKey,
   tokenizeSearchKeyword,
@@ -126,6 +127,39 @@ describe("URL パラメータ・入力の正規化", () => {
     expect(parsePositivePageParam(" 2")).toBeNull();
     expect(parsePositivePageParam("")).toBeNull();
     expect(parsePositivePageParam("99999999999999999999")).toBeNull();
+  });
+
+  it("parseSearchDemoFromSearchParams は URLSearchParams の不正値・重複・順不同を正規化する", () => {
+    expect(
+      parseSearchDemoFromSearchParams(
+        new URLSearchParams(
+          "q=%20%E8%A8%AD%E8%A8%88%20&field=urban,invalid,bridge,urban&year=2023,1999,2025&page=2",
+        ),
+      ),
+    ).toEqual({
+      q: "設計",
+      fields: ["bridge", "urban"],
+      years: ["2025", "2023"],
+      page: 2,
+    });
+
+    expect(
+      parseSearchDemoFromSearchParams(
+        new URLSearchParams("field=invalid&page=2abc"),
+      ),
+    ).toEqual({
+      q: "",
+      fields: [],
+      years: [],
+      page: 1,
+    });
+
+    expect(parseSearchDemoFromSearchParams(new URLSearchParams())).toEqual({
+      q: "",
+      fields: [],
+      years: [],
+      page: 1,
+    });
   });
 
   it("areSearchDemoStatesEqual と serializeCommittedStateKey は正規化後の同一性を判定できる", () => {

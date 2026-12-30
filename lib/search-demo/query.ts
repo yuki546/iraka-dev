@@ -115,6 +115,23 @@ export function areSearchDemoStatesEqual(
   return true;
 }
 
+/** URLSearchParams から検索デモの条件を正規化して読み取る */
+export function parseSearchDemoFromSearchParams(
+  searchParams: URLSearchParams,
+): SearchDemoConditions {
+  const rawQ = searchParams.get("q") ?? "";
+  const rawField = searchParams.get("field") ?? "";
+  const rawYear = searchParams.get("year") ?? "";
+  const rawPage = searchParams.get("page") ?? "";
+
+  return {
+    q: normalizeSearchKeyword(rawQ),
+    fields: rawField ? normalizeSearchDemoFields(rawField.split(",")) : [],
+    years: rawYear ? normalizeSearchDemoYears(rawYear.split(",")) : [],
+    page: parsePositivePageParam(rawPage) ?? 1,
+  };
+}
+
 /** 戻る／進む時の下書き同期に使う、確定状態全体（q・field・year・page）の比較キー */
 export function serializeCommittedStateKey(
   conditions: SearchDemoConditions,

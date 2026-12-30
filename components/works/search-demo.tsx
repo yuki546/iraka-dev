@@ -8,7 +8,14 @@ import {
   parseAsStringLiteral,
   useQueryStates,
 } from "nuqs";
-import { type FormEvent, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
@@ -27,6 +34,7 @@ import {
   normalizeSearchDemoYears,
   normalizeSearchKeyword,
   parsePositivePageParam,
+  parseSearchDemoFromSearchParams,
   querySearchDemo,
   type SearchDemoConditions,
   type SearchDemoPageResult,
@@ -63,37 +71,128 @@ export function SearchDemo() {
   });
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const committedQuery = normalizeSearchKeyword(params.q);
-  const normalizedFields = normalizeSearchDemoFields(params.field);
-  const normalizedYears = normalizeSearchDemoYears(params.year);
+  // nuqs のスロットル中に連続操作が重なって同一 URL が重複 push されるのを防ぐため、
+  // 反映待ち中は最新目標値のみを保持し、直前の URL 反映完了後に差分があれば次を発行する
+  const inFlightRef = useRef(false);
+  const queuedTargetRef = useRef<SearchDemoConditions | null>(null);
+  const generationRef = useRef(0);
+  const [queuedConditions, setQueuedConditions] =
+    useState<SearchDemoConditions | null>(null);
 
-  const result = querySearchDemo(SEARCH_DEMO_ITEMS, {
-    q: committedQuery,
-    fields: normalizedFields,
-    years: normalizedYears,
+  useEffect(() => {
+    const handlePopState = () => {
+      generationRef.current += 1;
+      inFlightRef.current = false;
+      queuedTargetRef.current = null;
+      setQueuedConditions(null);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, []);
+
+  // Cache Components の <Activity> 非表示時・アンマウント時に保留中の更新状態を破棄する
+  useLayoutEffect(() => {
+    return () => {
+      generationRef.current += 1;
+      inFlightRef.current = false;
+      queuedTargetRef.current = null;
+      setQueuedConditions(null);
+    };
+  }, []);
+
+  const urlQuery = normalizeSearchKeyword(params.q);
+  const urlFields = normalizeSearchDemoFields(params.field);
+  const urlYears = normalizeSearchDemoYears(params.year);
+
+  const activeConditions: SearchDemoConditions = queuedConditions ?? {
+    q: urlQuery,
+    fields: urlFields,
+    years: urlYears,
     page: params.page,
-  });
+  };
+
+  const result = querySearchDemo(SEARCH_DEMO_ITEMS, activeConditions);
 
   // 戻る／進む等で URL の確定状態全体（q・field・year・page）が変わったときのみ下書きを同期する
   const committedStateKey = serializeCommittedStateKey({
-    q: committedQuery,
-    fields: normalizedFields,
-    years: normalizedYears,
+    q: urlQuery,
+    fields: urlFields,
+    years: urlYears,
     page: params.page,
   });
-  const [draftQuery, setDraftQuery] = useState(committedQuery);
+  const [draftQuery, setDraftQuery] = useState(urlQuery);
   const [prevStateKey, setPrevStateKey] = useState(committedStateKey);
   if (prevStateKey !== committedStateKey) {
     setPrevStateKey(committedStateKey);
-    setDraftQuery(committedQuery);
+    setDraftQuery(urlQuery);
   }
 
   const currentEffective: SearchDemoConditions = {
-    q: committedQuery,
-    fields: normalizedFields,
-    years: normalizedYears,
+    q: activeConditions.q,
+    fields: activeConditions.fields,
+    years: activeConditions.years,
     page: result.currentPage,
   };
+
+  function dispatchToUrl(target: SearchDemoConditions) {
+    const generation = generationRef.current;
+    inFlightRef.current = true;
+
+    void setParams(
+      {
+        q: target.q.length > 0 ? target.q : null,
+        field: target.fields.length > 0 ? [...target.fields] : null,
+        year: target.years.length > 0 ? [...target.years] : null,
+        page: target.page > 1 ? target.page : null,
+      },
+      { history: "push" },
+    )
+      .then((flushedSearchParams) => {
+        if (generation !== generationRef.current) {
+          return;
+        }
+        const pending = queuedTargetRef.current;
+        queuedTargetRef.current = null;
+        if (!pending) {
+          inFlightRef.current = false;
+          setQueuedConditions(null);
+          return;
+        }
+
+        const flushed = parseSearchDemoFromSearchParams(flushedSearchParams);
+        const flushedResult = querySearchDemo(SEARCH_DEMO_ITEMS, flushed);
+        const flushedEffective: SearchDemoConditions = {
+          q: flushed.q,
+          fields: flushed.fields,
+          years: flushed.years,
+          page: flushedResult.currentPage,
+        };
+        const pendingResult = querySearchDemo(SEARCH_DEMO_ITEMS, pending);
+        const pendingEffective: SearchDemoConditions = {
+          q: pending.q,
+          fields: pending.fields,
+          years: pending.years,
+          page: pendingResult.currentPage,
+        };
+
+        setQueuedConditions(null);
+        if (areSearchDemoStatesEqual(flushedEffective, pendingEffective)) {
+          inFlightRef.current = false;
+          return;
+        }
+        dispatchToUrl(pendingEffective);
+      })
+      .catch(() => {
+        if (generation !== generationRef.current) {
+          return;
+        }
+        inFlightRef.current = false;
+        queuedTargetRef.current = null;
+        setQueuedConditions(null);
+      });
+  }
 
   function commitConditions(next: SearchDemoConditions) {
     const normalizedNext: SearchDemoConditions = {
@@ -107,59 +206,58 @@ export function SearchDemo() {
       return;
     }
 
-    void setParams(
-      {
-        q: normalizedNext.q.length > 0 ? normalizedNext.q : null,
-        field:
-          normalizedNext.fields.length > 0 ? [...normalizedNext.fields] : null,
-        year:
-          normalizedNext.years.length > 0 ? [...normalizedNext.years] : null,
-        page: normalizedNext.page > 1 ? normalizedNext.page : null,
-      },
-      { history: "push" },
-    );
+    if (inFlightRef.current) {
+      queuedTargetRef.current = normalizedNext;
+      setQueuedConditions(normalizedNext);
+      return;
+    }
+
+    dispatchToUrl(normalizedNext);
   }
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextQuery = normalizeSearchKeyword(draftQuery);
     setDraftQuery(nextQuery);
+    // 検索語が変わっていない再送信では現在ページと履歴を維持する
+    if (nextQuery === activeConditions.q) {
+      return;
+    }
     commitConditions({
       q: nextQuery,
-      fields: normalizedFields,
-      years: normalizedYears,
+      fields: activeConditions.fields,
+      years: activeConditions.years,
       page: 1,
     });
   }
 
   function handleFieldsChange(nextValues: string[]) {
-    const nextQuery = normalizeSearchKeyword(draftQuery);
-    setDraftQuery(nextQuery);
+    setDraftQuery(activeConditions.q);
     commitConditions({
-      q: nextQuery,
+      q: activeConditions.q,
       fields: normalizeSearchDemoFields(nextValues),
-      years: normalizedYears,
+      years: activeConditions.years,
       page: 1,
     });
   }
 
   function handleYearsChange(nextValues: string[]) {
-    const nextQuery = normalizeSearchKeyword(draftQuery);
-    setDraftQuery(nextQuery);
+    setDraftQuery(activeConditions.q);
     commitConditions({
-      q: nextQuery,
-      fields: normalizedFields,
+      q: activeConditions.q,
+      fields: activeConditions.fields,
       years: normalizeSearchDemoYears(nextValues),
       page: 1,
     });
   }
 
   function handlePageChange(targetPage: number) {
+    setDraftQuery(activeConditions.q);
     const clampedTarget = Math.min(Math.max(1, targetPage), result.totalPages);
     commitConditions({
-      q: committedQuery,
-      fields: normalizedFields,
-      years: normalizedYears,
+      q: activeConditions.q,
+      fields: activeConditions.fields,
+      years: activeConditions.years,
       page: clampedTarget,
     });
   }
@@ -181,8 +279,8 @@ export function SearchDemo() {
     <SearchDemoView
       inputRef={inputRef}
       draftQuery={draftQuery}
-      fields={normalizedFields}
-      years={normalizedYears}
+      fields={activeConditions.fields}
+      years={activeConditions.years}
       result={result}
       onDraftQueryChange={setDraftQuery}
       onSearchSubmit={handleSearchSubmit}
@@ -349,7 +447,7 @@ function SearchDemoView({
           {formatSearchDemoStatus(result)}
         </p>
         {result.totalMatched > 0 && (
-          <p className="text-muted-foreground text-xs sm:hidden">
+          <p className="text-muted-foreground text-xs md:hidden">
             表は左右にスクロールできます。
           </p>
         )}
