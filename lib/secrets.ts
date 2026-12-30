@@ -1,5 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
+/**
+ * URL パスやクエリパラメータでエンコード崩れを起こさず、
+ * 十分な推測耐性を持つシークレット・合言葉の許容パターン。
+ */
+const URL_SAFE_SECRET_PATTERN = /^[A-Za-z0-9_-]{16,256}$/;
+const MAX_RECEIVED_SECRET_LENGTH = 512;
+
 function sha256Digest(value: string | Uint8Array): Buffer {
   return createHash("sha256").update(value).digest();
 }
@@ -17,6 +24,48 @@ export function isSameSecret(
     return false;
   }
   return timingSafeEqual(sha256Digest(received), sha256Digest(expected));
+}
+
+/**
+ * 環境変数に設定された URL 安全シークレット（プレビュー用シークレット・限定公開ページ合言葉）を
+ * トリムして検証する。未設定・空白のみ・文字種違反・長さ不足は undefined を返す。
+ */
+export function normalizeUrlSafeSecret(
+  expected: string | undefined,
+): string | undefined {
+  const trimmed = expected?.trim() ?? "";
+  if (!URL_SAFE_SECRET_PATTERN.test(trimmed)) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+/** 環境変数に妥当な URL 安全シークレットが設定されているか判定する */
+export function isConfiguredUrlSafeSecret(
+  expected: string | undefined,
+): boolean {
+  return normalizeUrlSafeSecret(expected) !== undefined;
+}
+
+/**
+ * リクエストから受け取ったシークレット・合言葉を、設定済みの URL 安全シークレットと定数時間で照合する。
+ * - 設定値が未設定または形式違反の場合は常に false（フェイルクローズ）
+ * - 受信値はトリムせず厳密一致のみ許可し、過大な入力は事前拒否する
+ */
+export function isValidUrlSafeSecret(
+  received: string | null | undefined,
+  expected: string | undefined,
+): boolean {
+  const normalizedExpected = normalizeUrlSafeSecret(expected);
+  if (
+    !normalizedExpected ||
+    typeof received !== "string" ||
+    received.length === 0 ||
+    received.length > MAX_RECEIVED_SECRET_LENGTH
+  ) {
+    return false;
+  }
+  return isSameSecret(received, normalizedExpected);
 }
 
 /**

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ContentSourceConfigError,
   fetchAllContentsSafely,
+  fetchDetailSafely,
+  type MicroCmsDetailClient,
   type MicroCmsListClient,
   resolveContentSource,
   resolveMicroCmsCredentials,
@@ -425,6 +427,113 @@ describe("fetchAllContentsSafely", () => {
       expect("originalError" in safeError).toBe(false);
       expect(safeError.message).not.toContain("secret-key");
       expect(safeError.message).not.toContain("secret-sub");
+    }
+  });
+});
+
+describe("fetchDetailSafely", () => {
+  it("draftKey 指定時はトリムした queries.draftKey と cache: no-store・AbortSignal を渡し、空文字時は queries を省略する", async () => {
+    const getListDetail = vi
+      .fn()
+      .mockResolvedValue({ id: "sample-company-a", name: "見本の会社A" });
+    const client: MicroCmsDetailClient = { getListDetail };
+
+    const withKey = await fetchDetailSafely(client, {
+      endpoint: "works",
+      contentId: "sample-company-a",
+      draftKey: "  draft-key-01  ",
+      timeoutMs: 10_000,
+    });
+    expect(withKey).toEqual({
+      ok: true,
+      content: { id: "sample-company-a", name: "見本の会社A" },
+    });
+    expect(getListDetail).toHaveBeenLastCalledWith({
+      endpoint: "works",
+      contentId: "sample-company-a",
+      queries: { draftKey: "draft-key-01" },
+      customRequestInit: expect.objectContaining({
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      }),
+    });
+
+    await fetchDetailSafely(client, {
+      endpoint: "works",
+      contentId: "sample-company-a",
+      draftKey: "   ",
+      timeoutMs: 10_000,
+    });
+    expect(getListDetail).toHaveBeenLastCalledWith({
+      endpoint: "works",
+      contentId: "sample-company-a",
+      customRequestInit: expect.objectContaining({
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      }),
+    });
+  });
+
+  it("上流の 404 は { ok: false, reason: 'not_found' } で返し、5xx やタイムアウトは秘密情報を含まない SafeFetchError に変換する", async () => {
+    const notFoundError = Object.assign(
+      new Error("404: https://secret-sub.microcms.io?draftKey=secret-dk"),
+      { status: 404 },
+    );
+    const notFoundClient: MicroCmsDetailClient = {
+      getListDetail: vi.fn().mockRejectedValue(notFoundError),
+    };
+    await expect(
+      fetchDetailSafely(notFoundClient, {
+        endpoint: "works",
+        contentId: "missing-id",
+        draftKey: "secret-dk",
+        timeoutMs: 10_000,
+      }),
+    ).resolves.toEqual({ ok: false, reason: "not_found" });
+
+    const serverError = Object.assign(
+      new Error("502: https://secret-sub.microcms.io?draftKey=secret-dk"),
+      {
+        status: 502,
+        url: "https://secret-sub.microcms.io/api/v1/works/id?draftKey=secret-dk",
+      },
+    );
+    const errorClient: MicroCmsDetailClient = {
+      getListDetail: vi.fn().mockRejectedValue(serverError),
+    };
+    let caught: unknown;
+    try {
+      await fetchDetailSafely(errorClient, {
+        endpoint: "works",
+        contentId: "sample-company-a",
+        draftKey: "secret-dk",
+        timeoutMs: 10_000,
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SafeFetchError);
+    expect((caught as Error).message).toBe(
+      "microCMS API がステータス 502 を返しました",
+    );
+    expect(JSON.stringify(caught)).not.toContain("secret-sub");
+    expect(JSON.stringify(caught)).not.toContain("secret-dk");
+  });
+
+  it("応答がオブジェクトでない（null・配列等）場合は形式不正エラーを投げる", async () => {
+    for (const badResponse of [null, [], "text", 123]) {
+      const client: MicroCmsDetailClient = {
+        getListDetail: vi.fn().mockResolvedValue(badResponse),
+      };
+      await expect(
+        fetchDetailSafely(client, {
+          endpoint: "works",
+          contentId: "sample-company-a",
+          timeoutMs: 10_000,
+        }),
+      ).rejects.toThrowError(
+        new SafeFetchError("microCMS API の応答形式が不正です"),
+      );
     }
   });
 });

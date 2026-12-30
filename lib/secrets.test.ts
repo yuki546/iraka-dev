@@ -1,6 +1,12 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { isSameSecret, isValidMicroCmsSignature } from "./secrets";
+import {
+  isConfiguredUrlSafeSecret,
+  isSameSecret,
+  isValidMicroCmsSignature,
+  isValidUrlSafeSecret,
+  normalizeUrlSafeSecret,
+} from "./secrets";
 
 const encoder = new TextEncoder();
 
@@ -16,6 +22,51 @@ describe("isSameSecret", () => {
     expect(isSameSecret("", undefined)).toBe(false);
     expect(isSameSecret("", "")).toBe(false);
     expect(isSameSecret("undefined", undefined)).toBe(false);
+  });
+});
+
+describe("normalizeUrlSafeSecret / isConfiguredUrlSafeSecret / isValidUrlSafeSecret", () => {
+  const validSecret = "dummy_url-safe_secret_token_0123456789";
+
+  it("前後の空白・改行を除いて 16〜256 文字の半角英数字・ハイフン・アンダースコアのみ有効とみなす", () => {
+    expect(normalizeUrlSafeSecret(` ${validSecret}\n`)).toBe(validSecret);
+    expect(isConfiguredUrlSafeSecret(validSecret)).toBe(true);
+    expect(normalizeUrlSafeSecret("a".repeat(16))).toBe("a".repeat(16));
+    expect(normalizeUrlSafeSecret("a".repeat(256))).toBe("a".repeat(256));
+  });
+
+  it("未設定・空白のみ・15 文字以下・257 文字以上・記号や日本語混入は無効として拒否する", () => {
+    for (const invalid of [
+      undefined,
+      "",
+      "   ",
+      "short-secret-15",
+      "a".repeat(257),
+      "invalid+base64+plus+token",
+      "invalid/slash/in/secret/token",
+      "invalid secret with space",
+      "日本語を含む合言葉トークン1234567890",
+    ]) {
+      expect(normalizeUrlSafeSecret(invalid)).toBeUndefined();
+      expect(isConfiguredUrlSafeSecret(invalid)).toBe(false);
+      expect(isValidUrlSafeSecret(invalid ?? "", invalid)).toBe(false);
+    }
+  });
+
+  it("受信値はトリムせず厳密一致のみ通し、過大入力・欠落・不一致を拒否する", () => {
+    expect(isValidUrlSafeSecret(validSecret, ` ${validSecret} `)).toBe(true);
+    expect(isValidUrlSafeSecret(` ${validSecret}`, validSecret)).toBe(false);
+    expect(isValidUrlSafeSecret(`${validSecret} `, validSecret)).toBe(false);
+    expect(
+      isValidUrlSafeSecret(
+        "wrong_url-safe_secret_token_0123456789",
+        validSecret,
+      ),
+    ).toBe(false);
+    expect(isValidUrlSafeSecret(null, validSecret)).toBe(false);
+    expect(isValidUrlSafeSecret(undefined, validSecret)).toBe(false);
+    expect(isValidUrlSafeSecret("", validSecret)).toBe(false);
+    expect(isValidUrlSafeSecret("a".repeat(513), validSecret)).toBe(false);
   });
 });
 
