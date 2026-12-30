@@ -42,4 +42,26 @@ describe("buildWorkMetadata", () => {
       },
     });
   });
+
+  it("下書きプレビュー時は robots: noindex, nofollow を付与し canonical を含めない", () => {
+    expect(
+      buildWorkMetadata(
+        {
+          id: "sample-company-a",
+          name: "見本の会社A",
+          headline: "下書きの見本見出し",
+          summary: "下書きの概要です。",
+        },
+        site.description,
+        { isDraftPreview: true },
+      ),
+    ).toEqual({
+      title: "下書きの見本見出し（見本の会社A）",
+      description: "下書きの概要です。",
+      robots: {
+        index: false,
+        follow: false,
+      },
+    });
+  });
 });

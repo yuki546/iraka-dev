@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Noto_Sans_JP } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
+import { PreviewBanner } from "@/components/preview-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { site } from "@/lib/site";
@@ -47,6 +48,7 @@ export default function RootLayout({
           >
             本文へ移動
           </a>
+          <PreviewBanner />
           <SiteHeader />
           <main id="main" tabIndex={-1} className="page-width outline-none">
             {children}
