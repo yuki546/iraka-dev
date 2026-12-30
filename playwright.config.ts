@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_PREVIEW_SECRET, E2E_SITES_PAGE_KEY } from "./e2e/constants";
 
 const PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -32,6 +33,8 @@ export default defineConfig({
       MICROCMS_SERVICE_DOMAIN: "",
       MICROCMS_API_KEY: "",
       MICROCMS_WEBHOOK_SECRET: "",
+      MICROCMS_PREVIEW_SECRET: E2E_PREVIEW_SECRET,
+      SITES_PAGE_KEY: E2E_SITES_PAGE_KEY,
     },
   },
 });
