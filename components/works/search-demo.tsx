@@ -115,18 +115,14 @@ export function SearchDemo() {
 
   const result = querySearchDemo(SEARCH_DEMO_ITEMS, activeConditions);
 
-  // 戻る／進む等で URL の確定状態全体（q・field・year・page）が変わったときのみ下書きを同期する
-  const committedStateKey = serializeCommittedStateKey({
-    q: urlQuery,
-    fields: urlFields,
-    years: urlYears,
-    page: params.page,
-  });
-  const [draftQuery, setDraftQuery] = useState(urlQuery);
-  const [prevStateKey, setPrevStateKey] = useState(committedStateKey);
-  if (prevStateKey !== committedStateKey) {
-    setPrevStateKey(committedStateKey);
-    setDraftQuery(urlQuery);
+  // 戻る／進む等で表示中の確定状態全体（q・field・year・page）が変わったときのみ下書きを同期する
+  // activeConditions を基準にすることで、キュー反映待ち中に入力した下書きが遅延反映で上書きされない
+  const syncedStateKey = serializeCommittedStateKey(activeConditions);
+  const [draftQuery, setDraftQuery] = useState(activeConditions.q);
+  const [prevStateKey, setPrevStateKey] = useState(syncedStateKey);
+  if (prevStateKey !== syncedStateKey) {
+    setPrevStateKey(syncedStateKey);
+    setDraftQuery(activeConditions.q);
   }
 
   const currentEffective: SearchDemoConditions = {
@@ -232,28 +228,39 @@ export function SearchDemo() {
   }
 
   function handleFieldsChange(nextValues: string[]) {
-    setDraftQuery(activeConditions.q);
-    commitConditions({
+    const nextConditions: SearchDemoConditions = {
       q: activeConditions.q,
       fields: normalizeSearchDemoFields(nextValues),
       years: activeConditions.years,
       page: 1,
-    });
+    };
+    if (areSearchDemoStatesEqual(currentEffective, nextConditions)) {
+      return;
+    }
+    setDraftQuery(activeConditions.q);
+    commitConditions(nextConditions);
   }
 
   function handleYearsChange(nextValues: string[]) {
-    setDraftQuery(activeConditions.q);
-    commitConditions({
+    const nextConditions: SearchDemoConditions = {
       q: activeConditions.q,
       fields: activeConditions.fields,
       years: normalizeSearchDemoYears(nextValues),
       page: 1,
-    });
+    };
+    if (areSearchDemoStatesEqual(currentEffective, nextConditions)) {
+      return;
+    }
+    setDraftQuery(activeConditions.q);
+    commitConditions(nextConditions);
   }
 
   function handlePageChange(targetPage: number) {
-    setDraftQuery(activeConditions.q);
     const clampedTarget = Math.min(Math.max(1, targetPage), result.totalPages);
+    if (clampedTarget === result.currentPage) {
+      return;
+    }
+    setDraftQuery(activeConditions.q);
     commitConditions({
       q: activeConditions.q,
       fields: activeConditions.fields,

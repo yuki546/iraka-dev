@@ -235,20 +235,31 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
       name: "検索結果のページ送り",
     });
 
-    // 初期状態でのリセット押下・空欄検索再送信は履歴を増やさない（後続の戻る検証で裏取る）
+    // 初期状態でのリセット押下・空欄検索再送信は履歴を増やさない（次遷移後の増分が 1 であることを検証）
+    const initialHistoryLength = await page.evaluate(
+      () => window.history.length,
+    );
     await resetButton.click();
     await searchSubmit.click();
 
     // 履歴 1: 初期状態 → 履歴 2: 2025年度
     await yearGroup.getByRole("button", { name: "2025年度" }).click();
     await expectSearchParams(page, { year: "2025" });
+    expect(await page.evaluate(() => window.history.length)).toBe(
+      initialHistoryLength + 1,
+    );
 
     // 履歴 3: 2025年度・2ページ目
     await pagination.getByRole("button", { name: "2ページ目" }).click();
     await expectSearchParams(page, { year: "2025", page: "2" });
 
-    // 2 ページ目で同一ページ再クリック・同一検索語再送信しても 2 ページ目を維持し履歴を増やさない
+    // 2 ページ目で未送信入力があっても現在ページの再クリックでは下書きが消えず、履歴も増えない
+    await searchInput.fill("未送信のまま保持");
     await pagination.getByRole("button", { name: "2ページ目" }).click();
+    await expect(searchInput).toHaveValue("未送信のまま保持");
+    await searchInput.fill("");
+
+    // 同一検索語再送信しても 2 ページ目を維持し履歴を増やさない
     await searchSubmit.click();
     await expectSearchParams(page, { year: "2025", page: "2" });
     await expect(page.getByRole("status")).toHaveText(
@@ -325,7 +336,8 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
     await page.goBack();
     await expectSearchParams(page, { q: "設計", page: "2" });
 
-    // 短時間の連続トグル（bridge → bridge,river → bridge）でも同一 URL を連続 push しない
+    // 短時間の連続トグル（bridge → bridge,river → bridge）でも同一 URL を連続 push せず、
+    // 反映待ち中に入力した下書きが上書きされず、戻る時に履歴の条件へ同期される
     await page.goto(DEMO_ROUTE);
     await waitForPageReady(page, DEMO_ROUTE);
     await fieldGroup.getByRole("button", { name: "橋梁・道路" }).click();
@@ -337,14 +349,17 @@ test.describe("業務実績の検索デモ（/works/sample-company-a）", () => 
     const riverButton = fieldGroup.getByRole("button", { name: "河川・防災" });
     await riverButton.click();
     await riverButton.click();
+    await searchInput.fill("反映待ち中の下書き");
     await expect(riverButton).toHaveAttribute("aria-pressed", "false");
     await expect
       .poll(() => page.evaluate(() => window.history.length))
       .toBe(historyLenBeforeToggle + 2);
     await expectSearchParams(page, { field: "bridge" });
+    await expect(searchInput).toHaveValue("反映待ち中の下書き");
 
     await page.goBack();
     await expectSearchParams(page, { field: "bridge,river" });
+    await expect(searchInput).toHaveValue("");
     await page.goBack();
     await expectSearchParams(page, { field: "bridge" });
     await page.goBack();
