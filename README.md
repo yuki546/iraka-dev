@@ -10,15 +10,15 @@ Next.js（App Router / Cache Components）と TypeScript を基盤とし、実�
 
 ## 主な技術スタック
 
-| 役割                        | 採用技術                                                                                  | 採用理由                                                                                   |
-| :-------------------------- | :---------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- |
-| ランタイム / パッケージ管理 | Node.js 26（`mise.toml` で `26.15.1` 指定）/ npm                                          | Active LTS と標準ツールに揃え、ローカル・CI・デプロイ先で環境を統一するため                |
-| フレームワーク / 言語       | Next.js 16（App Router / Cache Components / Turbopack）、React 19、TypeScript 7（strict） | ページを事前生成して高速に配信しつつ、タグ単位の再検証と型安全な実装を行うため             |
-| スタイリング / UI           | Tailwind CSS 4、shadcn/ui（Base UI）、next-themes                                         | デザインの一貫性とキーボード操作性を保ち、ライト／ダーク配色を切り替えるため               |
-| フォント / 日本語改行       | `next/font/google`（Noto Sans JP）、BudouX（サーバー側）                                  | 端末間で書体を統一し、見出しや短文が不自然な位置で改行されないようにするため               |
-| CMS / 検証 / URL 状態       | `microcms-js-sdk`、Zod 4、`sanitize-html`、nuqs                                           | 外部データの型検証・HTML サニタイズで安全性を担保し、一覧絞り込み条件を URL に保持するため |
-| Lint / Format / Git フック  | Biome 2、Husky、lint-staged、commitlint                                                   | Lint と整形を高速に一元化し、コミット時の整形と Conventional Commits を徹底するため        |
-| テスト / CI / ホスティング  | Vitest、Playwright、`@axe-core/playwright`、GitHub Actions、Vercel                        | 単体テストと実ブラウザ E2E・アクセシビリティ自動検査を PR ごとに継続実行するため           |
+| 役割                        | 採用技術                                                                                  | 採用理由                                                                                                           |
+| :-------------------------- | :---------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| ランタイム / パッケージ管理 | Node.js 26（`mise.toml` で `26.15.1` 指定）/ npm                                          | Active LTS と標準ツールに揃え、ローカル・CI・デプロイ先で環境を統一するため                                        |
+| フレームワーク / 言語       | Next.js 16（App Router / Cache Components / Turbopack）、React 19、TypeScript 7（strict） | ページを事前生成して高速に配信しつつ、タグ単位の再検証と型安全な実装を行うため                                     |
+| スタイリング / UI           | Tailwind CSS 4、shadcn/ui（Base UI）、next-themes                                         | デザインの一貫性とキーボード操作性を保ち、ライト／ダーク配色を切り替えるため                                       |
+| フォント / 日本語改行       | `next/font/google`（Noto Sans JP）、BudouX（サーバー側）                                  | 端末間で書体を統一し、見出しや短文が不自然な位置で改行されないようにするため                                       |
+| CMS / 検証 / URL 状態       | `microcms-js-sdk`、Zod 4、`sanitize-html`、nuqs                                           | 外部データの型検証・HTML サニタイズで安全性を担保し、一覧絞り込みと詳細ページ内検索デモの条件を URL に保持するため |
+| Lint / Format / Git フック  | Biome 2、Husky、lint-staged、commitlint                                                   | Lint と整形を高速に一元化し、コミット時の整形と Conventional Commits を徹底するため                                |
+| テスト / CI / ホスティング  | Vitest、Playwright、`@axe-core/playwright`、GitHub Actions、Vercel                        | 単体テストと実ブラウザ E2E・アクセシビリティ自動検査を PR ごとに継続実行するため                                   |
 
 ## データ取得と再検証のしくみ
 
@@ -47,13 +47,13 @@ microCMS API ──(キャッシュ非経由で最新全件取得)──> Zod �
 
 ## ディレクトリ構成
 
-| パス           | 役割                                                                                                                     |
-| :------------- | :----------------------------------------------------------------------------------------------------------------------- |
-| `app/`         | App Router のページ、レイアウト、エラー・404 画面、`sitemap.ts`、`robots.ts`、OGP 画像・アイコン、`/api/revalidate`      |
-| `components/`  | 画面共通部品、トップ・実績向け UI、SVG 図、`ui/`（Base UI ベースの最小 UI 部品）                                         |
-| `lib/`         | サイト設定、microCMS クライアント、環境変数ガード、Zod スキーマ、HTML サニタイズ、Webhook 検証、SEO ヘルパーと単体テスト |
-| `sample-data/` | ローカル開発・自動テスト用の架空の見本データ（`works.json`）                                                             |
-| `e2e/`         | Playwright と `@axe-core/playwright` による E2E・アクセシビリティ・レイアウト・SEO テスト                                |
+| パス           | 役割                                                                                                                                         |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`         | App Router のページ、レイアウト、エラー・404 画面、`sitemap.ts`、`robots.ts`、OGP 画像・アイコン、`/api/revalidate`                          |
+| `components/`  | 画面共通部品、トップ・実績向け UI（検索デモ含む）、SVG 図、`ui/`（Base UI ベースの最小 UI 部品）                                             |
+| `lib/`         | サイト設定、microCMS クライアント、環境変数ガード、Zod スキーマ、HTML サニタイズ、Webhook 検証、検索デモ用ロジック、SEO ヘルパーと単体テスト |
+| `sample-data/` | ローカル開発・自動テスト用の架空の見本データ（`works.json`）                                                                                 |
+| `e2e/`         | Playwright と `@axe-core/playwright` による E2E・アクセシビリティ・レイアウト・SEO テスト                                                    |
 
 ## セットアップと起動
 
@@ -102,4 +102,4 @@ npm run e2e         # Playwright + axe による E2E テスト
 
   Linux 環境で OS 依存ライブラリもまとめて入れる場合は `npx playwright install --with-deps chromium` を実行します。
 - **E2E の実行環境**: `npm run e2e` は [`playwright.config.ts`](./playwright.config.ts) により、`CONTENT_SOURCE=sample`・microCMS 関連の環境変数および `VERCEL_ENV` を空に固定したうえで本番ビルド（`.next`）を作り直して専用ポート（`127.0.0.1:3100`）で実行します。実行後はローカルの `.next` が見本データ向けのビルドで上書きされる点に留意してください。
-- **アクセシビリティ検査の位置づけ**: E2E では `@axe-core/playwright` により、WCAG 2.2 AA 相当のタグ（`wcag2a`・`wcag2aa`・`wcag21a`・`wcag21aa`・`wcag22aa`）を対象とした自動検査で違反 0 件であることをライト／ダーク両配色・PC／狭幅モバイルの両幅で確認しています。あわせて、320〜1600px での横はみ出し、キーボード操作、200 / 404 / 308 応答、絞り込み URL 状態、メタデータ・`/sitemap.xml`・`/robots.txt` を自動検証します。
+- **アクセシビリティ検査の位置づけ**: E2E では `@axe-core/playwright` により、WCAG 2.2 AA 相当のタグ（`wcag2a`・`wcag2aa`・`wcag21a`・`wcag21aa`・`wcag22aa`）を対象とした自動検査で違反 0 件であることをライト／ダーク両配色・PC／狭幅モバイルの両幅で確認しています。あわせて、320〜1600px での横はみ出し、キーボード操作、200 / 404 / 308 応答、一覧絞り込みと検索デモの URL 状態・ページ送り・履歴操作、メタデータ・`/sitemap.xml`・`/robots.txt` を自動検証します。
