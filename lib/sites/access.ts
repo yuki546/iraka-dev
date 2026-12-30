@@ -1,6 +1,12 @@
-import { isValidUrlSafeSecret } from "@/lib/secrets";
+import { isValidUrlSafeSecret } from "../secrets";
 
 const SITES_ROUTE_PATTERN = /^\/sites\/([^/]+)$/;
+
+/**
+ * 限定公開ページの認証失敗時に Proxy が内部 rewrite する未定義パス。
+ * next.config.ts の headers() でも同じパスに抑止ヘッダーを適用し、404 応答後の Referer 漏洩を防ぐ。
+ */
+export const SITES_NOT_FOUND_REWRITE_PATH = "/__sites_not_found__";
 
 /**
  * 限定公開ページ（/sites/[key]）のキーを定数時間で検証する。
