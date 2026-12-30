@@ -1,14 +1,20 @@
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import {
   type FetchDetailResult,
   summarizeFetchError,
 } from "@/lib/content-source";
-import { isConfiguredUrlSafeSecret, isValidUrlSafeSecret } from "@/lib/secrets";
+import {
+  isConfiguredUrlSafeSecret,
+  isSameSecret,
+  isValidUrlSafeSecret,
+  normalizeUrlSafeSecret,
+} from "@/lib/secrets";
 import { hasWorkDetail } from "@/lib/works/detail";
 import { isLegacyWorkRedirectId } from "@/lib/works/redirects";
 import { parseWork, type Work } from "@/lib/works/schema";
 
-/** 下書きプレビュー対象の id と draftKey を保持するセッション Cookie 名 */
+/** 下書きプレビュー対象の id と draftKey を保持する HMAC 署名付きセッション Cookie 名 */
 export const DRAFT_PREVIEW_COOKIE_NAME = "iraka_draft_preview";
 
 /** プレビュー終了後の安全な固定遷移先（未公開下書き閲覧中でも 404 にならない一覧ページ） */
@@ -23,6 +29,8 @@ export const DRAFT_NO_STORE_HEADERS = {
 
 const DRAFT_WORK_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 const DRAFT_KEY_PATTERN = /^[\x21-\x7e]{1,256}$/;
+const BASE64URL_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/;
+const HEX_SHA256_PATTERN = /^[0-9a-f]{64}$/;
 
 const draftCookiePayloadSchema = z.object({
   id: z
@@ -59,7 +67,7 @@ export interface DraftEnableDependencies {
   ) => Promise<FetchDetailResult>;
   readonly enableDraftMode: () => Promise<void> | void;
   readonly setPreviewCookie: (
-    payload: DraftPreviewCookiePayload,
+    signedCookieValue: string,
   ) => Promise<void> | void;
   readonly formatFetchError?: (error: unknown) => string;
   readonly logError?: (entry: Record<string, unknown>) => void;
@@ -92,6 +100,8 @@ export interface SameOriginCheckHeaders {
   readonly origin: string | null;
   readonly host: string | null;
   readonly forwardedHost: string | null;
+  readonly forwardedProto?: string | null;
+  readonly requestProtocol?: string | null;
 }
 
 export interface DraftExitDependencies {
@@ -136,6 +146,10 @@ function parseDraftKeyParam(
   return { ok: true, value: rawDraftKey };
 }
 
+function signCookieSegment(encodedPayload: string, secret: string): string {
+  return createHmac("sha256", secret).update(encodedPayload).digest("hex");
+}
+
 /**
  * 下書きプレビュー用セッション Cookie の属性を組み立てる。
  * Next.js の `__prerender_bypass` と同じセッション寿命（maxAge 指定なし）に揃える。
@@ -161,25 +175,61 @@ export function buildExpiredDraftPreviewCookieOptions(
   };
 }
 
-/** 下書きプレビュー情報を Cookie 保存用の JSON 文字列に直列化する */
+/**
+ * 下書きプレビュー情報を HMAC-SHA256 署名付きの Cookie 値（`<base64url>.<hmac>`）に直列化する。
+ */
 export function serializeDraftPreviewCookie(
   payload: DraftPreviewCookiePayload,
+  configuredSecret: string | undefined,
 ): string {
-  return JSON.stringify({
+  const normalizedSecret = normalizeUrlSafeSecret(configuredSecret);
+  if (!normalizedSecret) {
+    throw new Error("MICROCMS_PREVIEW_SECRET が未設定または形式不正です");
+  }
+  const json = JSON.stringify({
     id: payload.id,
     ...(payload.draftKey !== undefined ? { draftKey: payload.draftKey } : {}),
   });
+  const encodedPayload = Buffer.from(json, "utf8").toString("base64url");
+  const signature = signCookieSegment(encodedPayload, normalizedSecret);
+  return `${encodedPayload}.${signature}`;
 }
 
-/** Cookie 文字列から下書きプレビュー情報を検証して取り出す（改ざん・形式不正時は undefined） */
+/**
+ * HMAC-SHA256 署名付き Cookie 文字列を定数時間で署名検証したうえで復元する。
+ * シークレット未設定・シークレットローテーション後・ペイロード改ざん・形式不正時はすべて undefined を返す。
+ */
 export function parseDraftPreviewCookie(
   rawValue: string | undefined,
+  configuredSecret: string | undefined,
 ): DraftPreviewCookiePayload | undefined {
-  if (!rawValue || rawValue.length > 1024) {
+  const normalizedSecret = normalizeUrlSafeSecret(configuredSecret);
+  if (!normalizedSecret || !rawValue || rawValue.length > 2048) {
     return undefined;
   }
+
+  const dotIndex = rawValue.indexOf(".");
+  if (dotIndex <= 0 || rawValue.indexOf(".", dotIndex + 1) !== -1) {
+    return undefined;
+  }
+
+  const encodedPayload = rawValue.slice(0, dotIndex);
+  const signature = rawValue.slice(dotIndex + 1);
+  if (
+    !BASE64URL_SEGMENT_PATTERN.test(encodedPayload) ||
+    !HEX_SHA256_PATTERN.test(signature)
+  ) {
+    return undefined;
+  }
+
+  const expectedSignature = signCookieSegment(encodedPayload, normalizedSecret);
+  if (!isSameSecret(signature, expectedSignature)) {
+    return undefined;
+  }
+
   try {
-    const parsed: unknown = JSON.parse(rawValue);
+    const json = Buffer.from(encodedPayload, "base64url").toString("utf8");
+    const parsed: unknown = JSON.parse(json);
     const result = draftCookiePayloadSchema.safeParse(parsed);
     return result.success ? result.data : undefined;
   } catch {
@@ -307,11 +357,15 @@ export async function handleDraftEnableRequest(
   }
 
   const redirectPath = `/works/${encodeURIComponent(work.id)}`;
+  const signedCookieValue = serializeDraftPreviewCookie(
+    {
+      id: work.id,
+      draftKey: parsedDraftKey.value,
+    },
+    input.configuredSecret,
+  );
   await deps.enableDraftMode();
-  await deps.setPreviewCookie({
-    id: work.id,
-    draftKey: parsedDraftKey.value,
-  });
+  await deps.setPreviewCookie(signedCookieValue);
 
   return {
     ok: true,
@@ -331,11 +385,28 @@ function resolveExpectedRequestHost(
   return candidate.toLowerCase();
 }
 
+function resolveExpectedRequestProtocol(
+  headers: Pick<SameOriginCheckHeaders, "forwardedProto" | "requestProtocol">,
+): "https:" | "http:" | undefined {
+  const firstForwardedProto =
+    headers.forwardedProto?.split(",")[0]?.trim().toLowerCase() ?? "";
+  if (firstForwardedProto === "https" || firstForwardedProto === "http") {
+    return `${firstForwardedProto}:`;
+  }
+
+  const rawProtocol = headers.requestProtocol?.trim().toLowerCase() ?? "";
+  if (rawProtocol === "https:" || rawProtocol === "http:") {
+    return rawProtocol;
+  }
+
+  return undefined;
+}
+
 /**
  * 状態変更 POST（プレビュー終了）が同一オリジンから送信されたことを検証する。
  * 1. Sec-Fetch-Site が付与されている場合は "same-origin" のみ許可する
  *    （Referrer-Policy: no-referrer の限定公開ページ上から送信されて Origin: null になる場合も通過可能）
- * 2. Sec-Fetch-Site がないクライアントのみ Origin の host と X-Forwarded-Host / Host を照合する
+ * 2. Sec-Fetch-Site がないクライアントのみ Origin の protocol + host と X-Forwarded-Proto/Host（または request URL protocol + Host）を厳密照合する
  * 3. いずれも確認できない場合は拒否する（フェイルクローズ）
  */
 export function isSameOriginPostRequest(
@@ -352,19 +423,17 @@ export function isSameOriginPostRequest(
   }
 
   const expectedHost = resolveExpectedRequestHost(headers);
-  if (!expectedHost) {
+  const expectedProtocol = resolveExpectedRequestProtocol(headers);
+  if (!expectedHost || !expectedProtocol) {
     return false;
   }
 
   try {
     const parsedOrigin = new URL(rawOrigin);
-    if (
-      parsedOrigin.protocol !== "https:" &&
-      parsedOrigin.protocol !== "http:"
-    ) {
-      return false;
-    }
-    return parsedOrigin.host.toLowerCase() === expectedHost;
+    return (
+      parsedOrigin.protocol === expectedProtocol &&
+      parsedOrigin.host.toLowerCase() === expectedHost
+    );
   } catch {
     return false;
   }

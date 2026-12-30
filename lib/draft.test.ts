@@ -13,6 +13,7 @@ import {
 } from "./draft";
 
 const VALID_PREVIEW_SECRET = "dummy_preview_secret_token_0123456789";
+const ROTATED_PREVIEW_SECRET = "rotated_preview_secret_token_9876543210";
 
 function createValidDraftWorkRaw(overrides: Record<string, unknown> = {}) {
   return {
@@ -36,34 +37,69 @@ function createValidDraftWorkRaw(overrides: Record<string, unknown> = {}) {
 }
 
 describe("serializeDraftPreviewCookie / parseDraftPreviewCookie / CookieOptions", () => {
-  it("id と任意の draftKey を直列化・復元でき、不正 JSON や改ざん id は undefined にする", () => {
-    const withKey = serializeDraftPreviewCookie({
-      id: "sample-company-a",
-      draftKey: "draft_key_01",
-    });
-    expect(parseDraftPreviewCookie(withKey)).toEqual({
+  it("HMAC 署名付きで直列化・復元でき、別 id への改ざん・署名不一致・シークレット変更後はすべて undefined にする", () => {
+    const withKey = serializeDraftPreviewCookie(
+      {
+        id: "sample-company-a",
+        draftKey: "draft_key_01",
+      },
+      VALID_PREVIEW_SECRET,
+    );
+    expect(parseDraftPreviewCookie(withKey, VALID_PREVIEW_SECRET)).toEqual({
       id: "sample-company-a",
       draftKey: "draft_key_01",
     });
 
-    const withoutKey = serializeDraftPreviewCookie({ id: "sample-company-a" });
-    expect(parseDraftPreviewCookie(withoutKey)).toEqual({
+    const withoutKey = serializeDraftPreviewCookie(
+      { id: "sample-company-a" },
+      VALID_PREVIEW_SECRET,
+    );
+    expect(parseDraftPreviewCookie(withoutKey, VALID_PREVIEW_SECRET)).toEqual({
       id: "sample-company-a",
     });
 
+    // シークレットローテーション後またはシークレット未設定時は既存 Cookie を拒否する
+    expect(
+      parseDraftPreviewCookie(withKey, ROTATED_PREVIEW_SECRET),
+    ).toBeUndefined();
+    expect(parseDraftPreviewCookie(withKey, undefined)).toBeUndefined();
+
+    // 正当な形式の別 id（sample-company-b）にペイロードを差し替えた改ざんを署名検証で拒否する
+    const [, originalSignature = ""] = withKey.split(".");
+    const tamperedPayload = Buffer.from(
+      JSON.stringify({ id: "sample-company-b", draftKey: "draft_key_01" }),
+      "utf8",
+    ).toString("base64url");
+    expect(
+      parseDraftPreviewCookie(
+        `${tamperedPayload}.${originalSignature}`,
+        VALID_PREVIEW_SECRET,
+      ),
+    ).toBeUndefined();
+
+    // 署名なし JSON や不正形式はすべて拒否する
     for (const invalid of [
       undefined,
       "",
       "{broken-json",
-      JSON.stringify({ id: "../evil" }),
-      JSON.stringify({
-        id: LEGACY_WORK_REDIRECTS[0]?.sourceId ?? "cjp6xrngho9c",
-      }), // 旧 URL 転送予約 id
-      JSON.stringify({ id: "sample-company-a", draftKey: "bad space" }),
-      "a".repeat(1025),
+      JSON.stringify({ id: "sample-company-a" }),
+      `${tamperedPayload}.not-hex-signature`,
+      `${withKey}.extra`,
+      "a".repeat(2049),
     ]) {
-      expect(parseDraftPreviewCookie(invalid)).toBeUndefined();
+      expect(
+        parseDraftPreviewCookie(invalid, VALID_PREVIEW_SECRET),
+      ).toBeUndefined();
     }
+
+    // 予約済み旧転送元 id が万一署名されてもスキーマ層で拒否する
+    const legacyPayloadSigned = serializeDraftPreviewCookie(
+      { id: LEGACY_WORK_REDIRECTS[0]?.sourceId ?? "cjp6xrngho9c" },
+      VALID_PREVIEW_SECRET,
+    );
+    expect(
+      parseDraftPreviewCookie(legacyPayloadSigned, VALID_PREVIEW_SECRET),
+    ).toBeUndefined();
   });
 
   it("セッション Cookie 属性（maxAge なし・path=/・httpOnly・sameSite=lax）と失効属性を返す", () => {
@@ -330,7 +366,7 @@ describe("handleDraftEnableRequest", () => {
     expect(setPreviewCookie).not.toHaveBeenCalled();
   });
 
-  it("正当なリクエスト（draftKey あり・空文字とも）で Draft Mode と Cookie を設定し /works/<id> への 307 を返す", async () => {
+  it("正当なリクエスト（draftKey あり・空文字とも）で署名付き Cookie を設定し /works/<id> への 307 を返す", async () => {
     for (const [rawDraftKey, expectedDraftKey] of [
       ["draft_key_abc123", "draft_key_abc123"],
       ["", undefined],
@@ -367,9 +403,15 @@ describe("handleDraftEnableRequest", () => {
         expectedDraftKey,
       );
       expect(enableDraftMode).toHaveBeenCalledTimes(1);
-      expect(setPreviewCookie).toHaveBeenCalledWith({
+      expect(setPreviewCookie).toHaveBeenCalledTimes(1);
+      const signedValue = setPreviewCookie.mock.calls[0]?.[0] as string;
+      expect(
+        parseDraftPreviewCookie(signedValue, VALID_PREVIEW_SECRET),
+      ).toEqual({
         id: "sample-company-a",
-        draftKey: expectedDraftKey,
+        ...(expectedDraftKey !== undefined
+          ? { draftKey: expectedDraftKey }
+          : {}),
       });
     }
   });
@@ -409,6 +451,7 @@ describe("isSameOriginPostRequest / handleDraftExitRequest", () => {
         origin: "null",
         host: "127.0.0.1:3100",
         forwardedHost: null,
+        requestProtocol: "http:",
       }),
     ).toBe(true);
 
@@ -419,18 +462,21 @@ describe("isSameOriginPostRequest / handleDraftExitRequest", () => {
           origin: "http://127.0.0.1:3100",
           host: "127.0.0.1:3100",
           forwardedHost: null,
+          requestProtocol: "http:",
         }),
       ).toBe(false);
     }
   });
 
-  it("Sec-Fetch-Site がない場合は Origin の host と X-Forwarded-Host / Host の一致のみで判定し、両方欠落や不一致は拒否する", () => {
+  it("Sec-Fetch-Site がない場合は Origin のスキーム（http/https）と host の両方が一致する場合のみ許可し、スキーム不一致や欠落は拒否する", () => {
     expect(
       isSameOriginPostRequest({
         secFetchSite: null,
-        origin: "https://iraka-dev.vercel.app",
+        origin: "https://portfolio.example",
         host: "internal-host",
-        forwardedHost: "iraka-dev.vercel.app, proxy.internal",
+        forwardedHost: "portfolio.example, proxy.internal",
+        forwardedProto: "https, http",
+        requestProtocol: "http:",
       }),
     ).toBe(true);
 
@@ -440,38 +486,67 @@ describe("isSameOriginPostRequest / handleDraftExitRequest", () => {
         origin: "http://127.0.0.1:3100",
         host: "127.0.0.1:3100",
         forwardedHost: null,
+        requestProtocol: "http:",
       }),
     ).toBe(true);
 
     for (const badCase of [
+      // HTTP Origin から HTTPS エンドポイントへのダウングレード不一致
+      {
+        secFetchSite: null,
+        origin: "http://portfolio.example",
+        host: "portfolio.example",
+        forwardedHost: null,
+        forwardedProto: "https",
+        requestProtocol: "https:",
+      },
+      // HTTPS Origin から HTTP エンドポイントへの不一致
+      {
+        secFetchSite: null,
+        origin: "https://127.0.0.1:3100",
+        host: "127.0.0.1:3100",
+        forwardedHost: null,
+        requestProtocol: "http:",
+      },
       {
         secFetchSite: null,
         origin: null,
         host: "127.0.0.1:3100",
         forwardedHost: null,
+        requestProtocol: "http:",
       },
       {
         secFetchSite: null,
         origin: "null",
         host: "127.0.0.1:3100",
         forwardedHost: null,
+        requestProtocol: "http:",
       },
       {
         secFetchSite: null,
         origin: "https://evil.example",
-        host: "iraka-dev.vercel.app",
+        host: "portfolio.example",
         forwardedHost: null,
+        forwardedProto: "https",
       },
       {
         secFetchSite: null,
         origin: "javascript:alert(1)",
-        host: "iraka-dev.vercel.app",
+        host: "portfolio.example",
         forwardedHost: null,
+        forwardedProto: "https",
       },
       {
         secFetchSite: null,
-        origin: "https://iraka-dev.vercel.app",
+        origin: "https://portfolio.example",
         host: null,
+        forwardedHost: null,
+        forwardedProto: "https",
+      },
+      {
+        secFetchSite: null,
+        origin: "https://portfolio.example",
+        host: "portfolio.example",
         forwardedHost: null,
       },
     ]) {
@@ -487,8 +562,9 @@ describe("isSameOriginPostRequest / handleDraftExitRequest", () => {
       {
         secFetchSite: "cross-site",
         origin: "https://evil.example",
-        host: "iraka-dev.vercel.app",
+        host: "portfolio.example",
         forwardedHost: null,
+        forwardedProto: "https",
       },
       { disableDraftMode, clearPreviewCookie },
     );
@@ -507,6 +583,7 @@ describe("isSameOriginPostRequest / handleDraftExitRequest", () => {
         origin: "null",
         host: "127.0.0.1:3100",
         forwardedHost: null,
+        requestProtocol: "http:",
       },
       { disableDraftMode, clearPreviewCookie },
     );

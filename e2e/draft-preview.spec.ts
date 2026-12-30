@@ -155,6 +155,7 @@ test.describe("microCMS 下書きプレビュー（/api/draft・プレビュー�
   });
 
   test("有効なシークレットで相対パスへ 307 遷移して下書きとバナーを表示し、対象 id 限定の noindex・キーボード終了・キャッシュ非汚染を満たす", async ({
+    browser,
     page,
     request,
   }) => {
@@ -192,10 +193,29 @@ test.describe("microCMS 下書きプレビュー（/api/draft・プレビュー�
     );
     await expect(page.locator('head link[rel="canonical"]')).toHaveCount(1);
 
-    // プレビュー有効化 → 対象詳細ページでバナーと下書き見出し・noindex が表示される
-    await page.goto(enableUrl);
+    // プレビュー有効化 → 対象詳細ページでバナーと下書き見出し・noindex・private, no-store が返される
+    const draftPageRes = await page.goto(enableUrl);
     await expect(page).toHaveURL(new RegExp(`${TARGET_WORK_ROUTE}$`));
+    const draftCacheControl = draftPageRes?.headers()["cache-control"] ?? "";
+    expect(draftCacheControl).toContain("private");
+    expect(draftCacheControl).toContain("no-store");
     await waitForPageReady(page, TARGET_WORK_ROUTE);
+
+    // プレビュー継続中でも別ブラウザコンテキストの一般訪問者には公開版のみが配信される
+    const visitorContext = await browser.newContext();
+    try {
+      const visitorPage = await visitorContext.newPage();
+      await visitorPage.goto(TARGET_WORK_ROUTE);
+      await waitForPageReady(visitorPage, TARGET_WORK_ROUTE);
+      await expect(
+        visitorPage.locator('aside[aria-label="下書きプレビュー"]'),
+      ).toHaveCount(0);
+      await expect(visitorPage.getByRole("heading", { level: 1 })).toHaveText(
+        PUBLISHED_HEADLINE_A,
+      );
+    } finally {
+      await visitorContext.close();
+    }
 
     const banner = page.locator('aside[aria-label="下書きプレビュー"]');
     await expect(banner).toBeVisible();
@@ -244,6 +264,13 @@ test.describe("microCMS 下書きプレビュー（/api/draft・プレビュー�
     await expect(page).toHaveURL(/\/works$/);
     await waitForPageReady(page, "/works");
     await expect(banner).toHaveCount(0);
+
+    // 終了後は __prerender_bypass と iraka_draft_preview の両 Cookie が消滅している
+    const remainingCookieNames = (await page.context().cookies()).map(
+      (cookie) => cookie.name,
+    );
+    expect(remainingCookieNames).not.toContain("__prerender_bypass");
+    expect(remainingCookieNames).not.toContain("iraka_draft_preview");
 
     // 終了後に同じ詳細ページを再訪すると公開版キャッシュが無傷で表示される
     await page.goto(TARGET_WORK_ROUTE);
@@ -311,6 +338,13 @@ test.describe("microCMS 下書きプレビュー（/api/draft・プレビュー�
     await expect(page).toHaveURL(/\/works$/);
     await waitForPageReady(page, "/works");
     await expect(banner).toHaveCount(0);
+
+    // 終了後は __prerender_bypass と iraka_draft_preview の両 Cookie が消滅している
+    const remainingCookieNames = (await page.context().cookies()).map(
+      (cookie) => cookie.name,
+    );
+    expect(remainingCookieNames).not.toContain("__prerender_bypass");
+    expect(remainingCookieNames).not.toContain("iraka_draft_preview");
 
     monitor.expectNoErrors("draft-exit-from-no-referrer-page");
   });

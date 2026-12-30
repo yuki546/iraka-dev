@@ -52,11 +52,15 @@ async function resolveWorkForRequest(id: string): Promise<{
     };
   }
 
-  if (isConfiguredUrlSafeSecret(process.env.MICROCMS_PREVIEW_SECRET)) {
+  const configuredPreviewSecret = process.env.MICROCMS_PREVIEW_SECRET;
+  if (isConfiguredUrlSafeSecret(configuredPreviewSecret)) {
     const rawPreviewCookie = (await cookies()).get(
       DRAFT_PREVIEW_COOKIE_NAME,
     )?.value;
-    const previewTarget = parseDraftPreviewCookie(rawPreviewCookie);
+    const previewTarget = parseDraftPreviewCookie(
+      rawPreviewCookie,
+      configuredPreviewSecret,
+    );
     if (previewTarget?.id === id) {
       return {
         work: await getDraftWorkPage(id, previewTarget.draftKey),

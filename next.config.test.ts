@@ -52,6 +52,26 @@ describe("nextConfig", () => {
     }
   });
 
+  it("開発サーバーのアクセスログ除外対象に下書き API と限定公開ページが設定されている", () => {
+    const ignorePatterns =
+      nextConfig.logging &&
+      typeof nextConfig.logging === "object" &&
+      nextConfig.logging.incomingRequests &&
+      typeof nextConfig.logging.incomingRequests === "object"
+        ? nextConfig.logging.incomingRequests.ignore
+        : undefined;
+
+    expect(ignorePatterns).toBeDefined();
+    const matchesIgnored = (url: string) =>
+      (ignorePatterns ?? []).some((pattern) => pattern.test(url));
+
+    expect(matchesIgnored("/api/draft?secret=xxx&id=a")).toBe(true);
+    expect(matchesIgnored("/api/draft/exit")).toBe(true);
+    expect(matchesIgnored("/sites/secret-key")).toBe(true);
+    expect(matchesIgnored(SITES_NOT_FOUND_REWRITE_PATH)).toBe(true);
+    expect(matchesIgnored("/works/sample-company-a")).toBe(false);
+  });
+
   it("旧サイトの URL 2 件から恒久リダイレクト（308）が設定されている", async () => {
     expect(nextConfig.redirects).toBeTypeOf("function");
     const redirectRules = await nextConfig.redirects?.();

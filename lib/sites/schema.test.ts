@@ -79,22 +79,23 @@ describe("parseSites / buildSiteDisplayRows", () => {
     ]);
   });
 
-  it("id 重複・非 https URL・空名称を拒否し、エラーメッセージに入力値（サイト名や URL）を一切含めない", () => {
+  it("id 重複・非 https URL・空名称を拒否し、エラーメッセージに入力値（id・サイト名・URL・補足）を一切含めない", () => {
+    const sensitiveId = "sensitive-client-slug-id";
     const sensitiveName = "SENSITIVE_SITE_NAME_DO_NOT_LOG";
     const sensitiveUrl = "http://sensitive-internal.example/secret-path";
     const sensitiveNote = "SENSITIVE_NOTE_DO_NOT_LOG";
 
     const invalidPayloads: unknown[] = [
       [
-        { id: "dup-id", name: "見本1", url: "https://example.com/1" },
-        { id: "dup-id", name: "見本2", url: "https://example.com/2" },
+        { id: sensitiveId, name: "見本1", url: "https://example.com/1" },
+        { id: sensitiveId, name: "見本2", url: "https://example.com/2" },
       ],
-      [{ id: "site-http", name: sensitiveName, url: sensitiveUrl }],
-      [{ id: "site-js", name: sensitiveName, url: "javascript:alert(1)" }],
-      [{ id: "site-empty-name", name: "   ", url: "https://example.com/ok" }],
+      [{ id: sensitiveId, name: sensitiveName, url: sensitiveUrl }],
+      [{ id: sensitiveId, name: sensitiveName, url: "javascript:alert(1)" }],
+      [{ id: sensitiveId, name: "   ", url: "https://example.com/ok" }],
       [
         {
-          id: "site-bad-type",
+          id: sensitiveId,
           name: 12345,
           url: 67890,
           note: ["not-a-string", sensitiveNote],
@@ -111,6 +112,7 @@ describe("parseSites / buildSiteDisplayRows", () => {
         parseSites(payload);
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
+        expect(message).not.toContain(sensitiveId);
         expect(message).not.toContain(sensitiveName);
         expect(message).not.toContain(sensitiveUrl);
         expect(message).not.toContain("sensitive-internal.example");

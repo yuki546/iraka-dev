@@ -17,7 +17,10 @@ vi.mock("@/lib/works", () => ({
   fetchRawDraftWork: fetchRawDraftWorkMock,
 }));
 
-import { DRAFT_PREVIEW_COOKIE_NAME } from "@/lib/draft";
+import {
+  DRAFT_PREVIEW_COOKIE_NAME,
+  parseDraftPreviewCookie,
+} from "@/lib/draft";
 import { GET } from "./route";
 
 const DUMMY_PREVIEW_SECRET = "dummy_preview_secret_token_0123456789";
@@ -63,13 +66,20 @@ describe("GET /api/draft", () => {
     expect(draftEnableMock).toHaveBeenCalledTimes(1);
     expect(cookieSetMock).toHaveBeenCalledWith(
       DRAFT_PREVIEW_COOKIE_NAME,
-      JSON.stringify({ id: "sample-company-a", draftKey: "dk_01" }),
+      expect.any(String),
       expect.objectContaining({
         path: "/",
         httpOnly: true,
         sameSite: "lax",
       }),
     );
+    const signedCookieValue = cookieSetMock.mock.calls[0]?.[1] as string;
+    expect(
+      parseDraftPreviewCookie(signedCookieValue, DUMMY_PREVIEW_SECRET),
+    ).toEqual({
+      id: "sample-company-a",
+      draftKey: "dk_01",
+    });
   });
 
   it("不正シークレット時は 401 を返し、Draft Mode も Cookie も設定しない", async () => {

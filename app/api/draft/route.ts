@@ -4,7 +4,6 @@ import {
   DRAFT_NO_STORE_HEADERS,
   DRAFT_PREVIEW_COOKIE_NAME,
   handleDraftEnableRequest,
-  serializeDraftPreviewCookie,
 } from "@/lib/draft";
 import { fetchRawDraftWork } from "@/lib/works";
 
@@ -28,10 +27,10 @@ export async function GET(request: Request) {
       enableDraftMode: async () => {
         (await draftMode()).enable();
       },
-      setPreviewCookie: async (payload) => {
+      setPreviewCookie: async (signedCookieValue) => {
         (await cookies()).set(
           DRAFT_PREVIEW_COOKIE_NAME,
-          serializeDraftPreviewCookie(payload),
+          signedCookieValue,
           buildDraftPreviewCookieOptions(isSecureCookie),
         );
       },

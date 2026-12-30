@@ -66,7 +66,7 @@ describe("proxy (/sites/[key] アクセス制御)", () => {
 
   it("有効な SITES_PAGE_KEY と完全一致する場合のみ rewrite せず抑止ヘッダー付きで通過させる", () => {
     const response = proxy(
-      new NextRequest(`https://iraka-dev.vercel.app/sites/${VALID_KEY}`),
+      new NextRequest(`https://portfolio.example/sites/${VALID_KEY}`),
     );
     expect(isRewrite(response)).toBe(false);
     expectSitesSecurityHeaders(response);
@@ -80,22 +80,22 @@ describe("proxy (/sites/[key] アクセス制御)", () => {
       "/sites/%64ummy_sites_page_key_token_0123456789",
     ]) {
       const response = proxy(
-        new NextRequest(`https://iraka-dev.vercel.app${invalidPath}?foo=bar`),
+        new NextRequest(`https://portfolio.example${invalidPath}?foo=bar`),
       );
       expect(isRewrite(response)).toBe(true);
       expect(getRewrittenUrl(response)).toBe(
-        `https://iraka-dev.vercel.app${SITES_NOT_FOUND_REWRITE_PATH}`,
+        `https://portfolio.example${SITES_NOT_FOUND_REWRITE_PATH}`,
       );
       expectSitesSecurityHeaders(response);
     }
 
     delete process.env.SITES_PAGE_KEY;
     const unsetResponse = proxy(
-      new NextRequest(`https://iraka-dev.vercel.app/sites/${VALID_KEY}`),
+      new NextRequest(`https://portfolio.example/sites/${VALID_KEY}`),
     );
     expect(isRewrite(unsetResponse)).toBe(true);
     expect(getRewrittenUrl(unsetResponse)).toBe(
-      `https://iraka-dev.vercel.app${SITES_NOT_FOUND_REWRITE_PATH}`,
+      `https://portfolio.example${SITES_NOT_FOUND_REWRITE_PATH}`,
     );
     expectSitesSecurityHeaders(unsetResponse);
   });

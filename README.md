@@ -87,7 +87,7 @@ cp -n .env.example .env.local
 | `MICROCMS_PREVIEW_SECRET` | `GET /api/draft` の認証シークレット（トリム後 `16〜256` 文字の半角英数字・`-`・`_`、32 文字以上の乱数を推奨）                                                                        | 下書きプレビューを利用するとき必須（未設定または形式違反時は `/api/draft` が `503` でフェイルクローズし、下書き取得も行われない） |
 | `SITES_PAGE_KEY`          | `/sites/[key]` の合言葉（トリム後 `16〜256` 文字の半角英数字・`-`・`_`、32 文字以上の乱数を推奨）                                                                                    | `/sites/[key]` を有効にするとき必須（未設定・形式違反・不一致時はすべて `404` でフェイルクローズ）                                |
 
-※ 本番判定は Vercel が自動付与する `VERCEL_ENV` で行います。`VERCEL_ENV === "production"` の環境では、上表の先頭 4 つ（`CONTENT_SOURCE=microcms`・`MICROCMS_SERVICE_DOMAIN`・`MICROCMS_API_KEY`・`MICROCMS_WEBHOOK_SECRET`）が揃わないとビルドまたは実行時にエラーで停止します。ホスティング先で環境変数を変更・削除した際は、反映のために再デプロイが必要です。
+※ 本番判定は Vercel が自動付与する `VERCEL_ENV` で行います。`VERCEL_ENV === "production"` の環境では、上表の先頭 4 つ（`CONTENT_SOURCE=microcms`・`MICROCMS_SERVICE_DOMAIN`・`MICROCMS_API_KEY`・`MICROCMS_WEBHOOK_SECRET`）が揃わないとビルドまたは実行時にエラーで停止します。ホスティング先で環境変数を変更・削除した際は、反映のために再デプロイが必要です。また、`next dev` のリクエストログには `/api/draft` と `/sites` を出力しない設定（[`next.config.ts`](./next.config.ts)）にしていますが、ホスティング基盤側のアクセスログ等に URL が記録される場合があるため、ローカル検証には本番と異なるダミー値を使用してください。
 
 ## スクリプト・テスト
 

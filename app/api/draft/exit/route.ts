@@ -12,6 +12,7 @@ import {
  */
 export async function POST(request: Request) {
   const isSecureCookie = process.env.NODE_ENV !== "development";
+  const requestProtocol = new URL(request.url).protocol;
 
   const result = await handleDraftExitRequest(
     {
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
       origin: request.headers.get("origin"),
       host: request.headers.get("host"),
       forwardedHost: request.headers.get("x-forwarded-host"),
+      forwardedProto: request.headers.get("x-forwarded-proto"),
+      requestProtocol,
     },
     {
       disableDraftMode: async () => {

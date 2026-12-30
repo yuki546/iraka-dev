@@ -2,11 +2,7 @@ import { z } from "zod";
 import { hasVisibleText, isValidHttpsUrl } from "@/lib/rich-text";
 
 const SITE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
-const MAX_LOGGED_SITE_ID_LENGTH = 128;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const MAX_SITE_ID_LENGTH = 128;
 
 function isEmptyOptionalInput(value: unknown): boolean {
   return (
@@ -22,7 +18,7 @@ const requiredSafeText = z
   .refine(hasVisibleText, { message: "必須項目が空です" });
 
 const siteIdSchema = requiredSafeText
-  .max(MAX_LOGGED_SITE_ID_LENGTH, {
+  .max(MAX_SITE_ID_LENGTH, {
     message: "id は 128 文字以内で指定してください",
   })
   .regex(SITE_ID_PATTERN, {
@@ -111,29 +107,14 @@ export interface SiteDisplayRow {
   readonly publicWorkName?: string;
 }
 
-function extractRawSiteId(rawItem: unknown): string | undefined {
-  if (!isRecord(rawItem) || typeof rawItem.id !== "string") {
-    return undefined;
-  }
-  const trimmed = rawItem.id.trim();
-  if (
-    trimmed.length === 0 ||
-    trimmed.length > MAX_LOGGED_SITE_ID_LENGTH ||
-    !SITE_ID_PATTERN.test(trimmed)
-  ) {
-    return undefined;
-  }
-  return trimmed;
-}
-
 function formatIssuePath(path: readonly PropertyKey[]): string {
   return path.length > 0 ? path.map(String).join(".") : "(root)";
 }
 
 /**
  * 限定公開ページのサイト一覧データを検証して返す。
- * エラーメッセージやログへ実名・URL などの入力値が一切混入しないよう、
- * 安全な id（または index）とフィールド名・固定文言のみを出力する。
+ * エラーメッセージやログへ実名・URL・CMS 上の識別子（id）が一切混入しないよう、
+ * 配列インデックスとフィールド名・固定文言のみを出力する。
  */
 export function parseSites(raw: unknown): SiteItem[] {
   const result = sitesListSchema.safeParse(raw);
@@ -141,14 +122,11 @@ export function parseSites(raw: unknown): SiteItem[] {
     return result.data;
   }
 
-  const rawList = Array.isArray(raw) ? raw : undefined;
   const details = result.error.issues.map((issue) => {
     const firstSegment = issue.path[0];
     if (typeof firstSegment === "number") {
-      const rawId = extractRawSiteId(rawList?.[firstSegment]);
-      const target = rawId ? `id=${rawId}` : `index=${firstSegment}`;
       const fieldPath = formatIssuePath(issue.path.slice(1));
-      return `[${target}] ${fieldPath}: ${issue.message}`;
+      return `[index=${firstSegment}] ${fieldPath}: ${issue.message}`;
     }
     return `[(root)] ${formatIssuePath(issue.path)}: ${issue.message}`;
   });

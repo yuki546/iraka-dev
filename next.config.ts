@@ -15,6 +15,16 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  logging: {
+    incomingRequests: {
+      // 開発サーバーのコンソールにプレビュー用シークレット・draftKey・限定公開キーが出力されないようにする
+      ignore: [
+        /^\/api\/draft(?:\b|\/|\?)/,
+        /^\/sites(?:\b|\/|\?)/,
+        /^\/__sites_not_found__/,
+      ],
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
