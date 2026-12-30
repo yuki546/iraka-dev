@@ -86,13 +86,20 @@ export async function expectVisibleWorkNames(
   }
 }
 
-/** Web フォント読込と、一覧ページのハイドレーション完了（status 表示）を待つ */
+/** ハイドレーション完了時に role="status" を 1 件だけ描画する経路 */
+const ROUTES_WITH_HYDRATED_STATUS = new Set<string>([
+  "/works",
+  "/works/sample-company-a",
+]);
+
+/** Web フォント読込と、クライアント状態を持つページのハイドレーション完了（status 表示）を待つ */
 export async function waitForPageReady(
   page: Page,
   route: string,
 ): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
-  if (route === "/works" || route.startsWith("/works?")) {
+  const { pathname } = new URL(route, "http://localhost");
+  if (ROUTES_WITH_HYDRATED_STATUS.has(pathname)) {
     await expect(page.getByRole("status")).toBeVisible();
   }
 }
