@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies, draftMode } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -13,8 +14,14 @@ import {
 } from "@/components/ui/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
 import { WorkBody } from "@/components/works/work-body";
+import {
+  DRAFT_PREVIEW_COOKIE_NAME,
+  parseDraftPreviewCookie,
+} from "@/lib/draft";
+import { isConfiguredUrlSafeSecret } from "@/lib/secrets";
 import { site } from "@/lib/site";
 import {
+  getDraftWorkPage,
   getWorkPage,
   getWorks,
   type WorkDetail as WorkDetailData,
@@ -31,27 +38,73 @@ export async function generateStaticParams() {
   return buildWorkStaticParams(await getWorks());
 }
 
-async function findWork(params: PageProps<"/works/[id]">["params"]) {
-  const { id } = await params;
-  return (await getWorkPage(id)) ?? notFound();
+async function resolveWorkForRequest(id: string): Promise<{
+  readonly work: WorkDetailData | undefined;
+  readonly isDraftModeEnabled: boolean;
+  readonly isTargetDraftPreview: boolean;
+}> {
+  const { isEnabled } = await draftMode();
+  if (!isEnabled) {
+    return {
+      work: await getWorkPage(id),
+      isDraftModeEnabled: false,
+      isTargetDraftPreview: false,
+    };
+  }
+
+  const configuredPreviewSecret = process.env.MICROCMS_PREVIEW_SECRET;
+  if (isConfiguredUrlSafeSecret(configuredPreviewSecret)) {
+    const rawPreviewCookie = (await cookies()).get(
+      DRAFT_PREVIEW_COOKIE_NAME,
+    )?.value;
+    const previewTarget = parseDraftPreviewCookie(
+      rawPreviewCookie,
+      configuredPreviewSecret,
+    );
+    if (previewTarget?.id === id) {
+      return {
+        work: await getDraftWorkPage(id, previewTarget.draftKey),
+        isDraftModeEnabled: true,
+        isTargetDraftPreview: true,
+      };
+    }
+  }
+
+  return {
+    work: await getWorkPage(id),
+    isDraftModeEnabled: true,
+    isTargetDraftPreview: false,
+  };
 }
 
 export async function generateMetadata({
   params,
 }: PageProps<"/works/[id]">): Promise<Metadata> {
-  const work = await findWork(params);
-  return buildWorkMetadata(work, site.description);
+  const { id } = await params;
+  const { work, isTargetDraftPreview } = await resolveWorkForRequest(id);
+  if (!work) {
+    notFound();
+  }
+  return buildWorkMetadata(work, site.description, {
+    isDraftPreview: isTargetDraftPreview,
+  });
 }
 
 export default async function WorkPage({ params }: PageProps<"/works/[id]">) {
   const { id } = await params;
-  const work = await getWorkPage(id);
+  const { work, isDraftModeEnabled } = await resolveWorkForRequest(id);
+
+  // Draft Mode 中は PPR シェルを経由しない動的描画となるため、Suspense に入る前に 404 を確定させる
+  if (!work && isDraftModeEnabled) {
+    notFound();
+  }
+
   return (
     <article className="mx-auto min-w-0 max-w-[860px] pt-4 sm:pt-6">
       {work ? (
         <WorkDetail work={work} />
       ) : (
-        // 境界の外で notFound() を呼ぶと 404 の HTML がヘッダーごと空になるため、ここだけ囲む
+        // 静的プリレンダー時、境界の外で notFound() を呼ぶと 404 の HTML がヘッダーごと空になるため囲む
         <Suspense fallback={<WorkBreadcrumb />}>
           <WorkNotFound />
         </Suspense>

@@ -1,12 +1,26 @@
 import "server-only";
 import { createClient } from "microcms-js-sdk";
 import {
+  type FetchDetailResult,
   fetchAllContentsSafely,
+  fetchDetailSafely,
   resolveMicroCmsCredentials,
 } from "@/lib/content-source";
 
-/** 全件取得全体（複数ページ取得の合計）のタイムアウト上限 */
+/** API 取得全体（複数ページ取得の合計を含む）のタイムアウト上限 */
 const MICROCMS_FETCH_TIMEOUT_MS = 10_000;
+
+function createMicroCmsClientFromEnv() {
+  const { serviceDomain, apiKey } = resolveMicroCmsCredentials({
+    MICROCMS_SERVICE_DOMAIN: process.env.MICROCMS_SERVICE_DOMAIN,
+    MICROCMS_API_KEY: process.env.MICROCMS_API_KEY,
+  });
+
+  return createClient({
+    serviceDomain,
+    apiKey,
+  });
+}
 
 /**
  * microCMS の指定エンドポイントから公開済みコンテンツを全件取得する。
@@ -18,15 +32,25 @@ const MICROCMS_FETCH_TIMEOUT_MS = 10_000;
 export async function fetchAllFromMicroCms(
   endpoint: string,
 ): Promise<unknown[]> {
-  const { serviceDomain, apiKey } = resolveMicroCmsCredentials({
-    MICROCMS_SERVICE_DOMAIN: process.env.MICROCMS_SERVICE_DOMAIN,
-    MICROCMS_API_KEY: process.env.MICROCMS_API_KEY,
-  });
-
-  const client = createClient({
-    serviceDomain,
-    apiKey,
-  });
-
+  const client = createMicroCmsClientFromEnv();
   return fetchAllContentsSafely(client, endpoint, MICROCMS_FETCH_TIMEOUT_MS);
+}
+
+/**
+ * microCMS の指定エンドポイントから単体コンテンツ（draftKey 指定時は下書き）を取得する。
+ * - cache: "no-store" とタイムアウトを強制し、キャッシュへの残留を防ぐ
+ * - 404 は `{ ok: false, reason: "not_found" }` で返し、その他の例外は秘密情報を除去して送出する
+ */
+export async function fetchDetailFromMicroCms(
+  endpoint: string,
+  contentId: string,
+  draftKey?: string,
+): Promise<FetchDetailResult> {
+  const client = createMicroCmsClientFromEnv();
+  return fetchDetailSafely(client, {
+    endpoint,
+    contentId,
+    draftKey,
+    timeoutMs: MICROCMS_FETCH_TIMEOUT_MS,
+  });
 }

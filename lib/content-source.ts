@@ -24,6 +24,19 @@ export interface MicroCmsListClient {
   }) => Promise<unknown>;
 }
 
+export interface MicroCmsDetailClient {
+  readonly getListDetail: (args: {
+    endpoint: string;
+    contentId: string;
+    queries?: { draftKey?: string };
+    customRequestInit?: Omit<RequestInit, "method" | "headers" | "body">;
+  }) => Promise<unknown>;
+}
+
+export type FetchDetailResult =
+  | { readonly ok: true; readonly content: unknown }
+  | { readonly ok: false; readonly reason: "not_found" };
+
 const SERVICE_DOMAIN_PATTERN = /^[a-z0-9-]+$/i;
 const SAFE_API_KEY_PATTERN = /^[\x21-\x7e]+$/;
 const MICROCMS_PAGE_LIMIT = 100;
@@ -45,7 +58,7 @@ export class SafeFetchError extends Error {
 }
 
 /**
- * 実績データの取得元を解決し、本番環境での見本データ誤公開・Webhook シークレット未設定を防ぐ。
+ * 実績・限定公開データの取得元を解決し、本番環境での見本データ誤公開・Webhook シークレット未設定を防ぐ。
  * - 不正な CONTENT_SOURCE 値は全環境でエラーにする（フェイルクローズ）
  * - VERCEL_ENV === "production" では CONTENT_SOURCE=microcms と MICROCMS_WEBHOOK_SECRET を必須にする
  * - それ以外の環境では未設定時に "sample" を既定とする
@@ -116,9 +129,17 @@ function isAbortOrTimeoutError(value: unknown): boolean {
   return value.name === "TimeoutError" || value.name === "AbortError";
 }
 
+function isNotFoundStatusError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  const record = error as Error & { status?: unknown };
+  return record.status === 404;
+}
+
 /**
  * 外部取得エラーをログ出力用に要約する。
- * サービスドメインを含む URL や API キーなどの秘密情報をログへ漏らさない。
+ * サービスドメインを含む URL や API キー・draftKey などの秘密情報をログへ漏らさない。
  */
 export function summarizeFetchError(error: unknown): string {
   if (
@@ -151,7 +172,7 @@ export function summarizeFetchError(error: unknown): string {
 
 /**
  * 外部取得エラーを秘密情報を含まない安全な例外へ変換する。
- * Next.js の内部ログへ元の例外（URL・API キー・上流エラー断片）が出ないよう cause も保持しない。
+ * Next.js の内部ログへ元の例外（URL・API キー・draftKey・上流エラー断片）が出ないよう cause も保持しない。
  */
 export function toSafeFetchError(error: unknown): Error {
   if (
@@ -240,4 +261,52 @@ export async function fetchAllContentsSafely(
 
     offset += contents.length;
   }
+}
+
+/**
+ * microCMS の単体取得 API（getListDetail）を安全に呼び出す。
+ * - draftKey が空文字または未指定の場合は queries から除外し、不要な空クエリ送信を防ぐ
+ * - 上流の 404 は無害化前に判別して `{ ok: false, reason: "not_found" }` として返す
+ * - その他の例外は URL・サービスドメイン・API キー・draftKey を除去した SafeFetchError に変換して投げる
+ */
+export async function fetchDetailSafely(
+  client: MicroCmsDetailClient,
+  options: {
+    readonly endpoint: string;
+    readonly contentId: string;
+    readonly draftKey?: string;
+    readonly timeoutMs: number;
+  },
+): Promise<FetchDetailResult> {
+  const normalizedDraftKey = options.draftKey?.trim() || undefined;
+
+  let rawContent: unknown;
+  try {
+    rawContent = await client.getListDetail({
+      endpoint: options.endpoint,
+      contentId: options.contentId,
+      ...(normalizedDraftKey !== undefined
+        ? { queries: { draftKey: normalizedDraftKey } }
+        : {}),
+      customRequestInit: {
+        cache: "no-store",
+        signal: AbortSignal.timeout(options.timeoutMs),
+      },
+    });
+  } catch (error) {
+    if (isNotFoundStatusError(error)) {
+      return { ok: false, reason: "not_found" };
+    }
+    throw toSafeFetchError(error);
+  }
+
+  if (
+    typeof rawContent !== "object" ||
+    rawContent === null ||
+    Array.isArray(rawContent)
+  ) {
+    throw new SafeFetchError("microCMS API の応答形式が不正です");
+  }
+
+  return { ok: true, content: rawContent };
 }
