@@ -1,25 +1,25 @@
+import { cn } from "cn";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Phrase } from "@/components/phrase";
+import { buttonVariants } from "@/components/ui/button";
 
-export const metadata: Metadata = {
-  title: "404 - Not Found",
-};
+export const metadata: Metadata = { title: "ページが見つかりません" };
 
 export default function NotFound() {
   return (
-    <div className="flex flex-col items-center gap-4 py-20 text-center">
-      <p className="text-muted-foreground text-sm font-medium tracking-widest uppercase">
-        404
-      </p>
-      <h2 className="text-2xl font-bold tracking-tight">Page Not Found</h2>
-      <p className="text-muted-foreground">
-        お探しのページは見つかりませんでした。
+    <div className="pt-9 sm:pt-16">
+      <h1 className="font-extrabold text-3xl tracking-tight">
+        <Phrase>ページが見つかりません</Phrase>
+      </h1>
+      <p className="mt-4 text-muted-foreground">
+        URLが変わったか、削除された可能性があります。
       </p>
       <Link
         href="/"
-        className="text-primary hover:text-primary/80 mt-2 text-sm underline underline-offset-4 transition-colors"
+        className={cn(buttonVariants({ size: "lg", className: "mt-8" }))}
       >
-        ホームへ戻る
+        トップへ戻る
       </Link>
     </div>
   );

@@ -1,32 +1,32 @@
-import Pagination from "@/components/Pagination";
-import WorkCard from "@/components/WorkCard";
-import { worksLimit } from "@/lib/constants";
-import { getWorkList } from "@/lib/microcms";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { FilteredWorks, WorksByKind } from "@/components/works/filtered-works";
+import { getWorks } from "@/lib/works";
+import { toWorkRow } from "@/lib/works/rows";
 
-export default async function WorksPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string }>;
-}) {
-  const { page } = await searchParams;
-  const currentPage = Number(page) || 1;
-  const offset = (currentPage - 1) * worksLimit;
+export const metadata: Metadata = {
+  title: "実績一覧",
+  description: "Web制作会社で担当したサイトと、個人で作ったものの一覧です。",
+  alternates: {
+    canonical: "/works",
+  },
+};
 
-  const { contents, totalCount } = await getWorkList({
-    limit: worksLimit,
-    offset,
-    fields: "id,title,publishedAt,category,tech_stack,eyecatch,overview",
-  });
+export default async function WorksPage() {
+  const works = (await getWorks()).map(toWorkRow);
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight">Works</h1>
-      <div className="flex flex-col gap-4">
-        {contents.map((post) => (
-          <WorkCard key={post.id} post={post} />
-        ))}
-      </div>
-      <Pagination totalCount={totalCount} currentPage={currentPage} />
+    <div className="pt-9 sm:pt-16">
+      <h1 className="font-extrabold text-4xl tracking-tight">実績一覧</h1>
+      <p className="mt-4 mb-7 text-muted-foreground sm:mb-10">
+        Web制作会社で担当したサイトと、個人で作ったものです。
+        <br />
+        担当サイトは業種で紹介しています。サイト名とURLは個別にお伝えしています。
+      </p>
+      {/* URL の絞り込み条件はリクエスト時まで確定しないため、初期表示は全件の一覧を見せる */}
+      <Suspense fallback={<WorksByKind works={works} kind={null} isFallback />}>
+        <FilteredWorks works={works} />
+      </Suspense>
     </div>
   );
 }

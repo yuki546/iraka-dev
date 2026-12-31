@@ -1,54 +1,60 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Noto_Sans_JP } from "next/font/google";
+import { ThemeProvider } from "next-themes";
+import type { ReactNode } from "react";
+import { PreviewBanner } from "@/components/preview-banner";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+import { site } from "@/lib/site";
 import "./globals.css";
-import { MobileNavProvider } from "@/components/providers/MobileNavContext";
-import Header from "@/components/Header";
-import Sidebar from "@/components/Sidebar";
-import Footer from "@/components/Footer";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const notoSansJP = Noto_Sans_JP({
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  variable: "--font-noto-sans-jp",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
   title: {
-    default: "iraka.dev",
-    template: "%s | iraka.dev",
+    default: `${site.title} – ${site.name}`,
+    template: `%s – ${site.name}`,
   },
-  description: "Yuki's portfolio - Markup Engineer learning React/Next.js",
+  description: site.description,
+  openGraph: {
+    type: "website",
+    siteName: site.name,
+    locale: "ja_JP",
+  },
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode;
+  children: ReactNode;
 }>) {
   return (
-    <html
-      lang="ja"
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
-    >
-      <body className="bg-background overflow-hidden">
-        <MobileNavProvider>
-          <div className="grid h-screen max-h-screen grid-rows-[auto_1fr] overflow-hidden">
-            <Header />
-            <main className="grid h-full grid-rows-[1fr_auto] overflow-x-hidden overflow-y-auto scroll-smooth">
-              <div className="mx-auto grid h-full w-full gap-4 sm:max-w-5xl md:grid-cols-[1fr_auto]">
-                <div className="bg-card h-full w-full rounded-md shadow-md">
-                  <div className="p-7 px-4 sm:px-7">{children}</div>
-                </div>
-                <Sidebar />
-              </div>
-              <Footer />
-            </main>
-          </div>
-        </MobileNavProvider>
+    <html lang="ja" className={notoSansJP.variable} suppressHydrationWarning>
+      <body>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem={false}
+          disableTransitionOnChange
+        >
+          <a
+            href="#main"
+            className="fixed top-2 left-2 z-50 inline-flex min-h-11 -translate-y-20 items-center rounded-full bg-foreground px-5 py-2 font-semibold text-background focus:translate-y-0"
+          >
+            本文へ移動
+          </a>
+          <PreviewBanner />
+          <SiteHeader />
+          <main id="main" tabIndex={-1} className="page-width outline-none">
+            {children}
+          </main>
+          <SiteFooter />
+        </ThemeProvider>
       </body>
     </html>
   );

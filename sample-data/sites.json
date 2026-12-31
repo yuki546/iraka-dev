@@ -1,0 +1,94 @@
+[
+  {
+    "id": "sample-site-01",
+    "name": "見本サイト01（架空コーポレートA）",
+    "url": "https://example.com/sample-site-01",
+    "work": { "id": "sample-company-a" }
+  },
+  {
+    "id": "sample-site-02",
+    "name": "見本サイト02（架空コーポレートB）",
+    "url": "https://example.com/sample-site-02",
+    "work": { "id": "sample-company-b" }
+  },
+  {
+    "id": "sample-site-03",
+    "name": "見本サイト03（架空サービスC）",
+    "url": "https://example.com/sample-site-03",
+    "work": { "id": "sample-service-c" }
+  },
+  {
+    "id": "sample-site-04",
+    "name": "見本サイト04（架空イベントE）",
+    "url": "https://example.com/sample-site-04",
+    "work": { "id": "sample-event-e" }
+  },
+  {
+    "id": "sample-site-05",
+    "name": "見本サイト05（架空コーポレートF）",
+    "url": "https://example.com/sample-site-05",
+    "work": { "id": "sample-company-f" }
+  },
+  {
+    "id": "sample-site-06",
+    "name": "見本サイト06（架空サービスG）",
+    "url": "https://example.com/sample-site-06",
+    "work": { "id": "sample-service-g" }
+  },
+  {
+    "id": "sample-site-07",
+    "name": "見本サイト07（架空コーポレート見本07）",
+    "url": "https://example.com/sample-site-07",
+    "work": { "id": "sample-company-a" }
+  },
+  {
+    "id": "sample-site-08",
+    "name": "見本サイト08（架空コーポレート見本08）",
+    "url": "https://example.com/sample-site-08",
+    "work": { "id": "sample-company-b" }
+  },
+  {
+    "id": "sample-site-09",
+    "name": "見本サイト09（架空サービス見本09）",
+    "url": "https://example.com/sample-site-09",
+    "work": { "id": "sample-service-c" }
+  },
+  {
+    "id": "sample-site-10",
+    "name": "見本サイト10（架空イベント見本10）",
+    "url": "https://example.com/sample-site-10",
+    "work": { "id": "sample-event-e" }
+  },
+  {
+    "id": "sample-site-11",
+    "name": "見本サイト11（架空コーポレート見本11）",
+    "url": "https://example.com/sample-site-11",
+    "work": { "id": "sample-company-f" }
+  },
+  {
+    "id": "sample-site-12",
+    "name": "見本サイト12（架空サービス見本12）",
+    "url": "https://example.com/sample-site-12",
+    "work": { "id": "sample-service-g" }
+  },
+  {
+    "id": "sample-site-13",
+    "name": "見本サイト13（架空コーポレート見本13）",
+    "url": "https://example.com/sample-site-13",
+    "note": "見本補足：リンクと補足文を併用する架空サンプル項目です。",
+    "work": { "id": "sample-company-a" }
+  },
+  {
+    "id": "sample-site-14",
+    "name": "見本サイト14（架空サービス見本14）",
+    "url": "https://example.com/sample-site-14",
+    "work": null
+  },
+  {
+    "id": "sample-site-15",
+    "name": "見本サイト15（架空サンプル・URL非掲載）",
+    "url": "",
+    "note": "見本補足：URLを置かず名称と補足のみを表示する架空サンプル項目です。",
+    "work": { "id": "sample-service-g" }
+  }
+]

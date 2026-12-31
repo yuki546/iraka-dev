@@ -1,73 +1,56 @@
+import "server-only";
+import { createClient } from "microcms-js-sdk";
 import {
-  createClient,
-  MicroCMSContentId,
-  MicroCMSDate,
-  MicroCMSImage,
-  MicroCMSQueries,
-} from "microcms-js-sdk";
+  type FetchDetailResult,
+  fetchAllContentsSafely,
+  fetchDetailSafely,
+  resolveMicroCmsCredentials,
+} from "@/lib/content-source";
 
-if (!process.env.MICROCMS_SERVICE_DOMAIN) {
-  throw new Error("MICROCMS_SERVICE_DOMAIN is required");
-}
+/** API 取得全体（複数ページ取得の合計を含む）のタイムアウト上限 */
+const MICROCMS_FETCH_TIMEOUT_MS = 10_000;
 
-if (!process.env.MICROCMS_API_KEY) {
-  throw new Error("MICROCMS_API_KEY is required");
-}
-
-export const client = createClient({
-  serviceDomain: process.env.MICROCMS_SERVICE_DOMAIN,
-  apiKey: process.env.MICROCMS_API_KEY,
-});
-
-// カテゴリ
-export type Category = {
-  name: string;
-} & MicroCMSContentId &
-  MicroCMSDate;
-
-// リンク（repeaterフィールド）
-export type Link = {
-  fieldID: string;
-  name: string;
-  url: string;
-};
-
-// Workの本体フィールド
-export type Work = {
-  title: string;
-  eyecatch: MicroCMSImage;
-  category?: Category[];
-  tech_stack?: string[];
-  links?: Link[];
-  overview: string;
-  content: string;
-};
-
-// APIレスポンスにはid・日付が自動付与される
-export type WorkArticle = Work & MicroCMSContentId & MicroCMSDate;
-
-// Works一覧を取得（エラーは握りつぶさず、呼び出し側 or error.tsx に任せる）
-export const getWorkList = async (queries?: MicroCMSQueries) => {
-  return client.getList<Work>({
-    endpoint: "work",
-    queries,
+function createMicroCmsClientFromEnv() {
+  const { serviceDomain, apiKey } = resolveMicroCmsCredentials({
+    MICROCMS_SERVICE_DOMAIN: process.env.MICROCMS_SERVICE_DOMAIN,
+    MICROCMS_API_KEY: process.env.MICROCMS_API_KEY,
   });
-};
 
-// Works詳細を取得（エラーは握りつぶさず、呼び出し側で判定する）
-export const getWorkDetail = async (
+  return createClient({
+    serviceDomain,
+    apiKey,
+  });
+}
+
+/**
+ * microCMS の指定エンドポイントから公開済みコンテンツを全件取得する。
+ * - 認証情報の検証とクライアント生成は呼び出し時に遅延実行し、見本データ時のビルドに影響させない
+ * - ビルド時の fetch キャッシュ持ち越しを防ぐため cache: "no-store" を明示し、全件取得合計の AbortSignal.timeout を共有する
+ * - getList({ limit: 100, offset }) で順に取得し、本文と同じ応答内の totalCount と取得件数の一致を確認する
+ * - 並び順（orders）は指定せず、microCMS 管理画面の並び順に従う
+ */
+export async function fetchAllFromMicroCms(
+  endpoint: string,
+): Promise<unknown[]> {
+  const client = createMicroCmsClientFromEnv();
+  return fetchAllContentsSafely(client, endpoint, MICROCMS_FETCH_TIMEOUT_MS);
+}
+
+/**
+ * microCMS の指定エンドポイントから単体コンテンツ（draftKey 指定時は下書き）を取得する。
+ * - cache: "no-store" とタイムアウトを強制し、キャッシュへの残留を防ぐ
+ * - 404 は `{ ok: false, reason: "not_found" }` で返し、その他の例外は秘密情報を除去して送出する
+ */
+export async function fetchDetailFromMicroCms(
+  endpoint: string,
   contentId: string,
-  queries?: MicroCMSQueries,
-) => {
-  return client.getListDetail<Work>({
-    endpoint: "work",
+  draftKey?: string,
+): Promise<FetchDetailResult> {
+  const client = createMicroCmsClientFromEnv();
+  return fetchDetailSafely(client, {
+    endpoint,
     contentId,
-    queries,
+    draftKey,
+    timeoutMs: MICROCMS_FETCH_TIMEOUT_MS,
   });
-};
-
-// microCMS SDK は status プロパティを持たず、404 を message 文字列に埋め込む。
-// （例: "fetch API response status: 404"）
-// SDK 内部仕様への依存をこの関数1つに閉じ込めておく。
-export const isMicroCMSNotFound = (e: unknown): boolean =>
-  e instanceof Error && e.message.includes("fetch API response status: 404");
+}
