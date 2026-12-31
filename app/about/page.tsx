@@ -58,7 +58,7 @@ export default async function AboutPage() {
       <Section title="このサイトについて">
         <p>
           Next.js、TypeScript、Tailwind
-          CSS、shadcn/ui、microCMSで作り、Vercelで公開しています。実装にはAIを使い、差分を読んで直しながら仕上げています。
+          CSS、shadcn/ui、microCMSで作り、Vercelで公開しています。
         </p>
         {thisSiteWork && (
           <Link
